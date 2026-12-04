@@ -10,7 +10,7 @@ import bcrypt from "bcryptjs";
 import multer from "multer";
 import crypto from "crypto";
 import dns from "dns";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { v2 as cloudinary } from "cloudinary";
 import registerProducts from "./routes/products.js";
 import registerCategories from "./routes/categories.js";
 import registerSubcategories from "./routes/subcategories.js";
@@ -108,7 +108,6 @@ const dataPath = path.join(__dirname, "data", "products.json");
 let products = [];
 let dbClient = null;
 let db = null;
-let s3 = null;
 const categoriesPath = path.join(__dirname, "data", "categories.json");
 let categories = [];
 const bannersPath = path.join(__dirname, "data", "banners.json");
@@ -539,7 +538,7 @@ async function initDb() {
       console.log("   1. Go to MongoDB Atlas → Clusters");
       console.log("   2. Find 'saree' cluster - does it show 'Paused' or 'Running'?");
       console.log("   3. If paused, click 'Resume' and wait 2-3 minutes");
-      console.log("   4. Verify cluster hostname matches: saree.zh9rwas.mongodb.net");
+      console.log("   4. Verify your MongoDB cluster hostname in MONGO_URI is correct");
       console.log("   5. Check Network Access in Atlas - ensure your IP is whitelisted (or use 0.0.0.0/0 for testing)");
       console.log("\n   💡 If cluster is running but still failing:");
       console.log("   - Restart the backend server to apply DNS changes");
@@ -565,24 +564,61 @@ async function initDb() {
   }
 }
 
-// upload setup: S3 if configured, else local disk
-const hasS3 = Boolean(process.env.S3_BUCKET && process.env.S3_REGION && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
-if (hasS3) {
-  s3 = new S3Client({
-    region: process.env.S3_REGION,
-    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY },
+// upload setup: Cloudinary if configured, else local disk
+const hasCloudinary = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+if (hasCloudinary) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
   });
 }
 const uploadDir = path.join(__dirname, "uploads");
 try { fs.mkdirSync(uploadDir, { recursive: true }); } catch {}
-const upload = multer({ storage: hasS3 ? multer.memoryStorage() : multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const base = path.basename(file.originalname, ext).replace(/[^a-z0-9_-]/gi, "_");
-    cb(null, `${Date.now()}_${base}${ext}`);
-  },
-}) });
+const upload = multer({
+  storage: hasCloudinary
+    ? multer.memoryStorage()
+    : multer.diskStorage({
+        destination: (req, file, cb) => cb(null, uploadDir),
+        filename: (req, file, cb) => {
+          const ext = path.extname(file.originalname);
+          const base = path.basename(file.originalname, ext).replace(/[^a-z0-9_-]/gi, "_");
+          cb(null, `${Date.now()}_${base}${ext}`);
+        },
+      }),
+});
+
+/**
+ * Upload an in-memory file buffer to Cloudinary and return its secure URL and public ID.
+ */
+function uploadBufferToCloudinary(buffer, filename, mimetype, folder = "ecom-saree/uploads") {
+  return new Promise((resolve, reject) => {
+    if (!hasCloudinary) {
+      return reject(new Error("Cloudinary is not configured"));
+    }
+    const ext = path.extname(filename || "");
+    const base = path.basename(filename || "file", ext).replace(/[^a-z0-9_-]/gi, "_");
+    const publicId = `${Date.now()}_${base}`;
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        public_id: publicId,
+        resource_type: "auto",
+      },
+      (err, result) => {
+        if (err || !result?.secure_url) {
+          return reject(err || new Error("Cloudinary upload returned no URL"));
+        }
+        resolve({ url: result.secure_url, publicId: result.public_id });
+      }
+    );
+    stream.end(buffer);
+  });
+}
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
@@ -690,8 +726,9 @@ initDb().finally(() => {
       authMiddleware,
       adminOnly,
       upload,
-      s3,
-      hasS3,
+      hasCloudinary,
+      uploadBufferToCloudinary,
+      cloudinary,
       uploadDir,
     });
     registerBanners({
@@ -913,11 +950,12 @@ function resolveLocal(p) {
 }
 async function uploadLocalPath(localPath, baseName) {
   try {
+    if (!hasCloudinary) return null;
     const buf = fs.readFileSync(localPath);
-    const ext = path.extname(baseName || localPath);
-    const key = `uploads/${Date.now()}_${path.basename(baseName || localPath)}`;
-    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: buf, ContentType: extMime(ext) }));
-    return `https://${process.env.S3_BUCKET}.s3.${process.env.S3_REGION}.amazonaws.com/${key}`;
+    const name = baseName || path.basename(localPath);
+    const ext = path.extname(name);
+    const { url } = await uploadBufferToCloudinary(buf, name, extMime(ext));
+    return url;
   } catch {
     return null;
   }
@@ -926,7 +964,7 @@ async function migrateImagesArray(arr) {
   if (!Array.isArray(arr)) return arr;
   const out = [];
   for (const u of arr) {
-    if (isHttp(u) || !hasS3) { out.push(u); continue; }
+    if (isHttp(u) || !hasCloudinary) { out.push(u); continue; }
     const lp = resolveLocal(u);
     if (!lp) { out.push(u); continue; }
     const url = await uploadLocalPath(lp, path.basename(u));

@@ -11,7 +11,7 @@
           "quantity": 1,
           "price": 9999,
           "name": "Pink Floral Silk",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154041_product-3.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365382/ecom-saree/uploads/1763973154041_product-3.jpg",
           "progress": {
             "placed": 1770289041097
           }
@@ -49,7 +49,7 @@
           "quantity": 1,
           "price": 12999,
           "name": "Emerald Silk Saree",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153328_product-1.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365383/ecom-saree/uploads/1763973153328_product-1.jpg",
           "progress": {
             "placed": 1770112270795,
             "delivered": 1770194775906,
@@ -64,7 +64,7 @@
           "quantity": 1,
           "price": 18999,
           "name": "Royal Blue Banarasi",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153825_product-2.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365384/ecom-saree/uploads/1763973153825_product-2.jpg",
           "progress": {
             "placed": 1770112270795,
             "delivered": 1770194779828
@@ -99,7 +99,7 @@
           "quantity": 2,
           "price": 12999,
           "name": "Emerald Silk Saree",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153328_product-1.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365383/ecom-saree/uploads/1763973153328_product-1.jpg",
           "progress": {
             "placed": 1770111802288,
             "dispatched": 1770195206225,
@@ -286,7 +286,7 @@
           "quantity": 2,
           "price": 18999,
           "name": "Royal Blue Banarasi",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153825_product-2.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365384/ecom-saree/uploads/1763973153825_product-2.jpg",
           "progress": {
             "placed": 1769679196311,
             "dispatched": 1770032456027,
@@ -298,7 +298,7 @@
           "quantity": 1,
           "price": 5999,
           "name": "kanchipuram",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154958_1763628129290_3.webp",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365385/ecom-saree/uploads/1763973154958_1763628129290_3.webp",
           "progress": {
             "placed": 1769679196311,
             "dispatched": 1770100233182
@@ -309,7 +309,7 @@
           "quantity": 3,
           "price": 12999,
           "name": "Emerald Silk Saree",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153328_product-1.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365383/ecom-saree/uploads/1763973153328_product-1.jpg",
           "progress": {
             "placed": 1769679196311
           }
@@ -345,7 +345,7 @@
           "quantity": 2,
           "price": 12999,
           "name": "Emerald Silk Saree",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153328_product-1.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365383/ecom-saree/uploads/1763973153328_product-1.jpg",
           "progress": {
             "placed": 1770200186428
           }
@@ -356,7 +356,7 @@
           "quantity": 2,
           "price": 18999,
           "name": "Royal Blue Banarasi",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153825_product-2.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365384/ecom-saree/uploads/1763973153825_product-2.jpg",
           "progress": {
             "placed": 1770200186428
           }
@@ -396,7 +396,7 @@
           "quantity": 1,
           "price": 1234,
           "name": "asdfgqwer",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1770369541377_K8314920_1.webp",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365386/ecom-saree/uploads/1770369541377_K8314920_1.webp",
           "progress": {
             "placed": 1770625245914
           }
@@ -434,7 +434,7 @@
           "quantity": 1,
           "price": 55522,
           "name": "n",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154885_1763458225755_44e1139b18c1059334a0158437ea53dc.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365387/ecom-saree/uploads/1763973154885_1763458225755_44e1139b18c1059334a0158437ea53dc.jpg",
           "progress": {
             "placed": 1770372226665
           }
@@ -472,7 +472,7 @@
           "quantity": 1,
           "price": 34322,
           "name": "banaras",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154422_1763457624019_RA22126_zoom.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365388/ecom-saree/uploads/1763973154422_1763457624019_RA22126_zoom.jpg",
           "progress": {
             "placed": 1770285780278
           }
@@ -510,7 +510,7 @@
           "quantity": 1,
           "price": 34322,
           "name": "banaras",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154422_1763457624019_RA22126_zoom.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365388/ecom-saree/uploads/1763973154422_1763457624019_RA22126_zoom.jpg",
           "progress": {
             "placed": 1770285388140
           }
@@ -548,7 +548,7 @@
           "quantity": 1,
           "price": 123,
           "name": "asdfasd",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1770108621265_K9361049_01_78c708eb-ea94-43b3-9d36-2ad8b211da91.webp",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365389/ecom-saree/uploads/1770108621265_K9361049_01_78c708eb-ea94-43b3-9d36-2ad8b211da91.webp",
           "progress": {
             "placed": 1770285027881
           }
@@ -586,7 +586,7 @@
           "quantity": 1,
           "price": 9999,
           "name": "Pink Floral Silk",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154041_product-3.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365382/ecom-saree/uploads/1763973154041_product-3.jpg",
           "progress": {
             "placed": 1770206933151,
             "dispatched": 1770207254961,
@@ -630,7 +630,7 @@
           "quantity": 1,
           "price": 9999,
           "name": "Pink Floral Silk",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973154041_product-3.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365382/ecom-saree/uploads/1763973154041_product-3.jpg",
           "progress": {
             "placed": 1770288782060
           }
@@ -668,7 +668,7 @@
           "quantity": 1,
           "price": 18999,
           "name": "Royal Blue Banarasi",
-          "image": "https://new-sarees-bucket-speshway.s3.ap-south-1.amazonaws.com/uploads/1763973153825_product-2.jpg",
+          "image": "https://res.cloudinary.com/ddgjubbbx/image/upload/v1796365384/ecom-saree/uploads/1763973153825_product-2.jpg",
           "progress": {
             "placed": 1770285469399
           }

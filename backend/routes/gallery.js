@@ -5,7 +5,7 @@ function isAllowedDownloadUrl(urlString) {
     const u = new URL(urlString);
     const host = u.hostname || "";
     const pathname = u.pathname || "";
-    if (process.env.S3_BUCKET && host.includes(process.env.S3_BUCKET) && host.includes("amazonaws.com")) return true;
+    if (host === "res.cloudinary.com" || host.endsWith(".cloudinary.com") || host === "cloudinary.com") return true;
     if (pathname.startsWith("/uploads/")) return true;
     if (host === "localhost" || host.endsWith(".localhost")) return true;
     return false;
