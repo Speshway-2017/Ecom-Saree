@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Filter, X, SearchX, PackageSearch, Search } from "lucide-react";
+import { ListFilter, X, SearchX, PackageSearch, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { useQuery } from "@tanstack/react-query";
 import { getProducts } from "@/lib/api";
@@ -8,13 +8,6 @@ import type { Product } from "@/types/product";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/SearchInput";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -43,6 +36,8 @@ function FiltersPanel({
   setSelectedSubcategories,
   categoriesData,
   subsByCat,
+  sortBy,
+  setSortBy,
 }: {
   priceRange: [number, number];
   setPriceRange: (v: [number, number]) => void;
@@ -53,6 +48,8 @@ function FiltersPanel({
   setSelectedSubcategories: (v: string[]) => void;
   categoriesData: string[];
   subsByCat: Record<string, string[]>;
+  sortBy?: string;
+  setSortBy?: (v: string) => void;
 }) {
   const handleCategoryToggle = (category: string, checked: boolean) => {
     if (checked) {
@@ -75,6 +72,21 @@ function FiltersPanel({
 
   return (
     <div className="space-y-8 min-w-0 overflow-hidden">
+      {sortBy !== undefined && setSortBy && (
+        <div>
+          <h3 className="text-base font-semibold mb-3">Sort By</h3>
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="w-full h-10 bg-card border-primary/40 focus:border-primary">
+              <SelectValue placeholder="Sort By" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="new">New Arrivals</SelectItem>
+              <SelectItem value="price-low">Price: Low to High</SelectItem>
+              <SelectItem value="price-high">Price: High to Low</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div>
         <h3 className="text-base font-semibold mb-4">Price Range</h3>
         <Slider
@@ -182,6 +194,7 @@ const Products = () => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSubcategories, setSelectedSubcategories] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
 
   const prevFilterKey = useRef<string | null>(null);
   const { data: categoriesData = [] } = useQuery<string[]>({
@@ -467,10 +480,10 @@ const Products = () => {
 
   return (
     <div className="container px-4 py-8">
-      {/* Mobile: Header + Search + Sort stacked */}
-      <div className="lg:hidden mb-6">
-        <h1 className="font-serif text-3xl font-bold mb-4">Shop Sarees</h1>
-        <div className="flex gap-2 w-full mb-2">
+      {/* Mobile: Header + Search + Filters */}
+      <div className="lg:hidden mb-5">
+        <h1 className="font-serif text-2xl font-bold mb-3.5">Shop Sarees</h1>
+        <div className="flex items-center gap-2 w-full">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
             <SearchInput
@@ -500,61 +513,143 @@ const Products = () => {
                 }
               }}
               placeholder="Search..."
-              className="pl-9 h-9"
+              className="pl-9 h-10 bg-card border-primary/40 focus-visible:border-primary"
             />
           </div>
           <Button
             type="button"
-            size="sm"
-            className="h-9 shrink-0 px-4"
-            onClick={() => {
-              const params = new URLSearchParams(location.search);
-              if (searchTerm.trim()) params.set("query", searchTerm.trim());
-              else params.delete("query");
-              navigate({ search: params.toString() ? `?${params.toString()}` : "" });
-            }}
+            variant="outline"
+            size="icon"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            className={`h-10 w-10 shrink-0 transition-colors ${
+              mobileFiltersOpen
+                ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
+                : "bg-card border-primary/40 hover:border-primary hover:bg-primary/10 hover:text-primary"
+            }`}
+            aria-label="Filters"
+            aria-expanded={mobileFiltersOpen}
           >
-            Search
+            <ListFilter className="h-4 w-4" />
           </Button>
         </div>
-        <div className="flex items-center gap-2 w-full">
-          <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="flex-1">
-              <SelectValue placeholder="Sort By" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="new">New Arrivals</SelectItem>
-              <SelectItem value="price-low">Price: Low to High</SelectItem>
-              <SelectItem value="price-high">Price: High to Low</SelectItem>
-            </SelectContent>
-          </Select>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" className="h-9 whitespace-nowrap">
-                <Filter className="h-4 w-4 mr-2" />
-                Filters
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="bg-background/80 backdrop-blur-md overflow-y-auto overflow-x-hidden">
-              <SheetHeader>
-                <SheetTitle className="text-xl">Filter Products</SheetTitle>
-              </SheetHeader>
-              <div className="mt-8 min-w-0 overflow-hidden">
-                <FiltersPanel
-                  priceRange={priceRange}
-                  setPriceRange={setPriceRangeClamped}
-                  maxPrice={maxPrice}
-                  selectedCategories={selectedCategories}
-                  setSelectedCategories={setSelectedCategories}
-                  selectedSubcategories={selectedSubcategories}
-                  setSelectedSubcategories={setSelectedSubcategories}
-                  categoriesData={categoriesData}
-                  subsByCat={subsByCat}
-                />
+
+        {mobileFiltersOpen && (
+          <div className="mt-3 rounded-2xl border border-primary/25 bg-card p-3.5 shadow-lg space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-base font-bold">Filter &amp; Sort</h2>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                aria-label="Close filters"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Sort By */}
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Sort By</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { value: "new", label: "New Arrivals" },
+                  { value: "price-low", label: "Low → High" },
+                  { value: "price-high", label: "High → Low" },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSortBy(opt.value)}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border transition-colors ${
+                      sortBy === opt.value
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground border-border hover:border-primary/40"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-            </SheetContent>
-          </Sheet>
-        </div>
+            </div>
+
+            {/* Price Range */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-muted-foreground uppercase tracking-wider">Price</span>
+                <span className="font-medium text-foreground">
+                  ₹{priceRange[0].toLocaleString()} – ₹{priceRange[1].toLocaleString()}
+                </span>
+              </div>
+              <Slider
+                value={priceRange}
+                onValueChange={(v) => setPriceRangeClamped([v[0] ?? 0, v[1] ?? maxPrice])}
+                min={0}
+                max={maxPrice}
+                step={Math.max(100, Math.floor(maxPrice / 100))}
+              />
+            </div>
+
+            {/* Categories */}
+            {categoriesData.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Category</p>
+                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
+                  {categoriesData.map((category) => {
+                    const active = selectedCategories.includes(category);
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => {
+                          if (active) {
+                            setSelectedCategories(selectedCategories.filter((c) => c !== category));
+                            const subsToRemove = subsByCat[category] || [];
+                            setSelectedSubcategories(selectedSubcategories.filter((s) => !subsToRemove.includes(s)));
+                          } else {
+                            setSelectedCategories([...selectedCategories, category]);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                          active
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background text-foreground border-border hover:border-primary/40"
+                        }`}
+                      >
+                        {category}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1 rounded-xl h-9"
+                onClick={() => {
+                  setSortBy("new");
+                  setPriceRangeClamped([0, maxPrice]);
+                  setSelectedCategories([]);
+                  setSelectedSubcategories([]);
+                }}
+              >
+                Clear
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="flex-1 rounded-xl h-9"
+                onClick={() => setMobileFiltersOpen(false)}
+              >
+                Apply
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Grid layout - Filters | (Header + Products). On mobile: 1 col, aside hidden; on lg: 2 cols side by side */}
@@ -591,49 +686,6 @@ const Products = () => {
               </SelectContent>
             </Select>
           </div>
-
-      {(selectedCategories.length > 0 || selectedSubcategories.length > 0) && (
-        <div className="flex flex-wrap gap-2 mb-6 min-w-0 overflow-hidden">
-          {selectedCategories.map((category) => (
-            <Button
-              key={`cat-${category}`}
-              variant="secondary"
-              size="sm"
-              className="max-w-full min-w-0 text-left overflow-hidden flex items-center"
-              onClick={() =>
-                setSelectedCategories(selectedCategories.filter((c) => c !== category))
-              }
-            >
-              <span className="truncate-ellipsis flex-1 min-w-0">{category}</span>
-              <X className="h-3 w-3 ml-2 shrink-0" />
-            </Button>
-          ))}
-          {selectedSubcategories.map((subcategory) => (
-            <Button
-              key={`sub-${subcategory}`}
-              variant="secondary"
-              size="sm"
-              className="max-w-full min-w-0 text-left overflow-hidden flex items-center"
-              onClick={() =>
-                setSelectedSubcategories(selectedSubcategories.filter((s) => s !== subcategory))
-              }
-            >
-              <span className="truncate-ellipsis flex-1 min-w-0">{subcategory}</span>
-              <X className="h-3 w-3 ml-2 shrink-0" />
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSelectedCategories([]);
-              setSelectedSubcategories([]);
-            }}
-          >
-            Clear all
-          </Button>
-        </div>
-      )}
 
       {totalProducts === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -694,23 +746,27 @@ const Products = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4 -mx-2 sm:mx-0 px-2 sm:px-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
             {paginatedProducts.map((product) => (
               <ProductCard key={product.id} product={product} compact returnTo={`/products${location.search ? location.search : ""}`} />
             ))}
           </div>
           {totalPages > 1 && (
-            <nav className="mt-8 flex flex-wrap items-center justify-center gap-1" aria-label="Pagination">
-              <Button
-                variant="ghost"
-                size="sm"
+            <nav
+              className="mt-8 flex items-center justify-center gap-1 sm:gap-1.5"
+              aria-label="Pagination"
+            >
+              <button
+                type="button"
+                aria-label="Previous page"
                 disabled={currentPage <= 1}
                 onClick={() => setPage(currentPage - 1)}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1 h-8 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none transition-colors"
               >
-                Previous
-              </Button>
-              <div className="flex items-center gap-0.5 mx-1">
+                <ChevronLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Previous</span>
+              </button>
+              <div className="flex items-center gap-0.5 sm:gap-1">
                 {(() => {
                   const pages: (number | "ellipsis")[] = [];
                   if (totalPages <= 7) {
@@ -726,16 +782,21 @@ const Products = () => {
                   }
                   return pages.map((p, i) =>
                     p === "ellipsis" ? (
-                      <span key={`e-${i}`} className="px-2 py-1 text-muted-foreground">...</span>
+                      <span
+                        key={`e-${i}`}
+                        className="px-1 sm:px-2 py-1 text-xs sm:text-sm text-muted-foreground select-none"
+                      >
+                        ...
+                      </span>
                     ) : (
                       <button
                         key={p}
                         type="button"
                         onClick={() => setPage(p)}
-                        className={`min-w-[32px] h-8 px-2 rounded text-sm font-medium transition-colors ${
+                        className={`min-w-[28px] sm:min-w-[32px] h-8 px-1.5 sm:px-2 rounded-md text-xs sm:text-sm font-medium transition-colors ${
                           p === currentPage
-                            ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                         }`}
                       >
                         {p}
@@ -744,15 +805,16 @@ const Products = () => {
                   );
                 })()}
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
+                type="button"
+                aria-label="Next page"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage(currentPage + 1)}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1 h-8 px-2 sm:px-3 rounded-md text-xs sm:text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary disabled:opacity-40 disabled:pointer-events-none transition-colors"
               >
-                Next
-              </Button>
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </nav>
           )}
         </>

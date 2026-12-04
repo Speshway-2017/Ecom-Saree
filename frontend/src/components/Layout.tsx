@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingCart, User, Search, Menu, LogOut } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/SearchInput";
@@ -190,12 +190,29 @@ const Layout = ({ children }: LayoutProps) => {
     setSearchOpen(false);
   };
 
+  const isProductDetailPage = location.pathname.startsWith("/product/");
+  const showMobileBottomBar =
+    role !== "admin" && !location.pathname.startsWith("/admin");
+
+  const isWishlistActive =
+    location.pathname === "/account" && searchParams.get("tab") === "wishlist";
+  const isOrdersActive =
+    location.pathname === "/orders" ||
+    (location.pathname === "/account" && searchParams.get("tab") === "orders");
+  const isProfileActive =
+    (location.pathname === "/account" &&
+      searchParams.get("tab") !== "wishlist" &&
+      searchParams.get("tab") !== "orders") ||
+    location.pathname === "/login" ||
+    location.pathname === "/register";
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
+    <div className={`min-h-screen flex flex-col ${showMobileBottomBar && !isProductDetailPage ? "pb-16 md:pb-0" : ""}`}>
+      <header className={`${isProductDetailPage ? "hidden md:block" : ""} sticky top-0 z-50 w-full border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60`}>
         <div className="container flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-6">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            {!showMobileBottomBar && (
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
                   <Menu className="h-5 w-5" />
@@ -321,16 +338,20 @@ const Layout = ({ children }: LayoutProps) => {
                   </div>
                 )}
               </SheetContent>
-            </Sheet>
+              </Sheet>
+            )}
 
-            <Link to="/" className="flex items-center">
-              {settings?.logoUrl ? (
-                <img src={settings.logoUrl} alt={settings.siteTitle || "Logo"} className="h-14 object-contain" />
-              ) : (
-                <span className="font-serif text-2xl font-bold text-primary">
-                  {settings?.siteTitle ?? ""}
-                </span>
-              )}
+            <Link to="/" className="flex items-center gap-2.5">
+              <span className="h-10 w-10 rounded-xl overflow-hidden border border-primary/25 shadow-sm shrink-0 bg-[#fbf6ee] flex items-center justify-center">
+                <img
+                  src="/images/savitri-logo.jpg"
+                  alt={settings?.siteTitle || "Savitri Sarees"}
+                  className="h-full w-full object-cover scale-[1.26]"
+                />
+              </span>
+              <span className="font-serif text-xl sm:text-2xl font-bold text-primary">
+                {settings?.siteTitle || "Savitri Sarees"}
+              </span>
             </Link>
 
             {role !== "admin" && (
@@ -456,7 +477,7 @@ const Layout = ({ children }: LayoutProps) => {
             ) : authed ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon">
+                  <Button variant="ghost" size="icon" className="hidden md:inline-flex">
                     <User className="h-5 w-5" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -468,21 +489,43 @@ const Layout = ({ children }: LayoutProps) => {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link to="/login">
+              <Link to="/login" className="hidden md:inline-flex">
                 <Button variant="ghost" size="icon">
                   <User className="h-5 w-5" />
                 </Button>
               </Link>
             )}
             {role !== "admin" && (
-              <Link to="/cart">
-                <Button variant="ghost" size="icon" className="relative">
-                  <ShoppingCart className="h-5 w-5" />
-                  <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                    {cartCount}
-                  </span>
-                </Button>
-              </Link>
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="md:hidden relative" aria-label="Notifications">
+                      <Bell className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 p-2">
+                    <DropdownMenuLabel className="font-serif text-sm">Notifications</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => navigate("/products")} className="flex flex-col items-start gap-0.5 py-2 cursor-pointer">
+                      <span className="text-xs font-semibold">New Saree Arrivals</span>
+                      <span className="text-[11px] text-muted-foreground">Explore the latest handloom &amp; festive sarees.</span>
+                    </DropdownMenuItem>
+                    {authed && (
+                      <DropdownMenuItem onSelect={() => navigate("/account?tab=orders")} className="flex flex-col items-start gap-0.5 py-2 cursor-pointer">
+                        <span className="text-xs font-semibold">Track Your Orders</span>
+                        <span className="text-[11px] text-muted-foreground">View live delivery updates in My Orders.</span>
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Link to="/cart" className="hidden md:inline-flex">
+                  <Button variant="ghost" size="icon" className="relative">
+                    <ShoppingCart className="h-5 w-5" />
+                    <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
+                      {cartCount}
+                    </span>
+                  </Button>
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -491,7 +534,7 @@ const Layout = ({ children }: LayoutProps) => {
       <main className="flex-1 overflow-x-hidden min-w-0 w-full">{children}</main>
 
       {!location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (
-      <footer className="border-t bg-card">
+      <footer className="hidden md:block border-t bg-card">
         <div className="container px-4 py-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             <div>
@@ -554,17 +597,107 @@ const Layout = ({ children }: LayoutProps) => {
       </footer>
       )}
 
-      {/* Floating WhatsApp Button - Only for non-admin users */}
+      {/* Floating WhatsApp Button - Desktop only for non-admin users */}
       {settings?.whatsappNumber && settings.whatsappNumber.trim() && role !== "admin" && !location.pathname.startsWith("/admin") && (
         <a
           href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, "")}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-50 hover:opacity-80 transition-opacity duration-200"
+          className="hidden md:block fixed bottom-6 right-6 z-50 hover:opacity-80 transition-opacity duration-200"
           aria-label="Chat on WhatsApp"
         >
-          <img src="/images/whatsapp-icon.png?v=3" alt="WhatsApp" className="h-10 w-10 md:h-12 md:w-12 object-contain drop-shadow-lg" />
+          <img src="/images/whatsapp-icon.png?v=3" alt="WhatsApp" className="h-12 w-12 object-contain drop-shadow-lg" />
         </a>
+      )}
+
+      {/* Mobile Floating Cart Button - Replaces WhatsApp on mobile */}
+      {showMobileBottomBar && !isProductDetailPage && location.pathname !== "/cart" && location.pathname !== "/checkout" && (
+        <Link
+          to="/cart"
+          aria-label="Open Cart"
+          className="md:hidden fixed bottom-20 right-4 z-50 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-colors"
+        >
+          <ShoppingCart className="h-5 w-5" />
+          {cartCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-secondary text-secondary-foreground text-[11px] font-bold flex items-center justify-center shadow">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </Link>
+      )}
+
+      {/* Mobile Responsive Bottom Navigation Bar */}
+      {showMobileBottomBar && !isProductDetailPage && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16">
+            <Link
+              to="/products"
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                location.pathname === "/products"
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ShoppingBag className="h-5 w-5" />
+              <span>Products</span>
+            </Link>
+            <Link
+              to={authed ? "/account?tab=wishlist" : "/login"}
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                isWishlistActive
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Heart className="h-5 w-5" />
+              <span>Wishlist</span>
+            </Link>
+            <Link
+              to="/"
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                location.pathname === "/"
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                  location.pathname === "/"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-primary/10 text-primary"
+                }`}
+              >
+                <Home className="h-4 w-4" />
+              </span>
+              <span>Home</span>
+            </Link>
+            <Link
+              to={authed ? "/account?tab=orders" : "/login"}
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                isOrdersActive
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Package className="h-5 w-5" />
+              <span>Orders</span>
+            </Link>
+            <Link
+              to={authed ? "/account" : "/login"}
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                isProfileActive
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <User className="h-5 w-5" />
+              <span>{authed ? "Profile" : "Login"}</span>
+            </Link>
+          </div>
+        </nav>
       )}
     </div>
   );

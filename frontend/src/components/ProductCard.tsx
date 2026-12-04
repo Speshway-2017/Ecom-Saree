@@ -59,49 +59,55 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
   };
 
   return (
-    <div className="group relative">
+    <div className="group relative flex flex-col h-full rounded-xl bg-card border border-border/50 p-2 sm:p-2.5 shadow-sm">
       <Link
         to={`/product/${encodeURIComponent(productId)}`}
         state={returnTo ? { from: returnTo } : undefined}
         onClick={handleProductClick}
+        className="block"
       >
-        <div className={`relative overflow-hidden rounded-lg bg-card ${compact ? "aspect-[3/4]" : "aspect-square"} mb-3`}>
+        <div className={`relative overflow-hidden rounded-lg bg-muted/20 ${compact ? "aspect-[3/4]" : "aspect-square"} mb-2.5`}>
           <img
             src={(product.images?.[0] && !String(product.images?.[0]).startsWith("blob:")) ? product.images![0] : "/placeholder.svg"}
             alt={product.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
           />
           {product.discount && (
-            <Badge className="absolute top-1.5 left-1.5 sm:top-3 sm:left-3 text-[10px] px-1.5 py-0 sm:text-xs sm:px-2.5 sm:py-0.5 bg-primary text-primary-foreground border-0">
+            <Badge className="absolute top-2 left-2 rounded-full text-[10px] font-semibold px-2 py-0.5 sm:text-xs sm:px-2.5 bg-primary/95 text-primary-foreground border-0 shadow-sm">
               {product.discount}% OFF
             </Badge>
           )}
-          <div className="absolute top-3 right-3 flex flex-col gap-2">
+          <div className="absolute top-2 right-2 flex flex-col gap-2">
             <button
               onClick={handleWishlistToggle}
-              className="cursor-pointer p-1 hover:opacity-80 transition-opacity"
+              className="cursor-pointer h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-sm flex items-center justify-center hover:bg-white transition-colors"
               aria-label="Add to wishlist"
             >
-              <Heart className={`h-5 w-5 ${wish ? "text-red-500 fill-red-500" : "text-white drop-shadow-lg"}`} />
+              <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${wish ? "text-red-500 fill-red-500" : "text-foreground"}`} />
             </button>
           </div>
         </div>
       </Link>
 
-      <div className="space-y-2 min-w-0">
+      <div className="flex flex-col flex-1 justify-between gap-1.5 px-0.5 min-w-0">
         <Link to={`/product/${encodeURIComponent(productId)}`} className="block min-w-0">
+          {product.category && (
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground truncate mb-0.5">
+              {product.category}
+            </p>
+          )}
           <h3
-            className={`font-serif ${compact ? "text-base" : "text-lg"} font-semibold hover:text-primary transition-colors break-words-safe line-clamp-2 min-w-0`}
+            className={`font-serif ${compact ? "text-sm sm:text-base" : "text-base sm:text-lg"} font-semibold leading-snug capitalize hover:text-primary transition-colors break-words-safe line-clamp-2 min-w-0`}
             title={product.name}
           >
             {product.name}
           </h3>
         </Link>
         
-        <div className="flex items-center gap-2">
-          <span className={`${compact ? "text-base" : "text-lg"} font-semibold`}>₹{(Number(product.price) ?? 0).toLocaleString()}</span>
+        <div className="flex items-center gap-2 pt-0.5">
+          <span className={`${compact ? "text-sm sm:text-base" : "text-base sm:text-lg"} font-bold text-primary`}>₹{(Number(product.price) ?? 0).toLocaleString()}</span>
           {product.originalPrice && (
-            <span className="text-sm text-muted-foreground line-through">
+            <span className="text-xs sm:text-sm text-muted-foreground line-through">
               ₹{product.originalPrice.toLocaleString()}
             </span>
           )}

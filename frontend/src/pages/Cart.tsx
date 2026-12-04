@@ -1,4 +1,12 @@
-import { ArrowLeft, Minus, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Trash2,
+  ShoppingBag,
+  Tag,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,185 +19,321 @@ import { toast } from "@/components/ui/sonner";
 const Cart = () => {
   const navigate = useNavigate();
   const [cartItems, setCartItems] = useState<CartItem[]>(getCart());
-  
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+
   useEffect(() => {
-    // Initial load
     setCartItems(getCart());
   }, []);
-  
+
   useEffect(() => {
     const handler = () => {
-      const updatedCart = getCart();
-      setCartItems(updatedCart);
+      setCartItems(getCart());
     };
     window.addEventListener("cart:update", handler as EventListener);
     window.addEventListener("storage", handler);
-    // Also listen for custom events from cart updates
     return () => {
       window.removeEventListener("cart:update", handler as EventListener);
       window.removeEventListener("storage", handler);
     };
   }, []);
-  const subtotal: number = cartItems.reduce((sum, it) => sum + it.product.price * it.quantity, 0);
-  const shipping: number = 0;
-  const total: number = subtotal + shipping;
+
+  const totalUnits = cartItems.reduce((sum, it) => sum + it.quantity, 0);
+  const subtotal = cartItems.reduce(
+    (sum, it) => sum + it.product.price * it.quantity,
+    0
+  );
+  const discountRate =
+    appliedCoupon === "SAVITRI10"
+      ? 0.1
+      : appliedCoupon === "SAVITRI20"
+        ? 0.2
+        : 0;
+  const discount = Math.round(subtotal * discountRate);
+  const shipping = 0;
+  const total = Math.max(0, subtotal - discount + shipping);
+
+  const handleApplyCoupon = () => {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) {
+      toast.error("Please enter a promo code");
+      return;
+    }
+    if (code === "SAVITRI10" || code === "SAVITRI20") {
+      setAppliedCoupon(code);
+      toast.success(`Promo code ${code} applied!`);
+    } else {
+      toast.error('Invalid promo code. Try "SAVITRI10" or "SAVITRI20".');
+    }
+  };
 
   if (cartItems.length === 0) {
     return (
-      <div className="container px-4 py-16">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mb-4 -ml-2 text-muted-foreground hover:text-foreground"
-          onClick={() => navigate(-1)}
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back
-        </Button>
-        <div className="max-w-2xl mx-auto text-center space-y-6">
-          <h1 className="font-serif text-3xl md:text-4xl font-bold">Your Cart</h1>
-          <p className="text-muted-foreground">Your cart is empty</p>
-          <Link to="/products">
-            <Button size="lg">Continue Shopping</Button>
-          </Link>
+      <div className="container px-4 py-8 sm:py-14">
+        <div className="max-w-md mx-auto">
+          <div className="flex items-center gap-3 mb-6">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label="Back"
+              className="p-1.5 -ml-1.5 rounded-lg text-foreground hover:bg-primary/10 transition-colors"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="font-serif text-xl font-bold tracking-wide uppercase">
+                Shopping Cart
+              </h1>
+              <p className="text-xs text-muted-foreground">0 products in cart</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border bg-card p-8 text-center shadow-sm space-y-4">
+            <div className="h-16 w-16 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center">
+              <ShoppingBag className="h-8 w-8" />
+            </div>
+            <h2 className="font-serif text-2xl font-bold">Your Cart is Empty</h2>
+            <p className="text-sm text-muted-foreground">
+              Explore our handloom and festive sarees to add your favourites.
+            </p>
+            <Link to="/products" className="inline-block pt-2">
+              <Button size="lg" className="rounded-xl">
+                Browse Sarees
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="container px-4 py-6 sm:py-8 min-w-0 overflow-x-hidden">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mb-4 -ml-2 text-muted-foreground hover:text-foreground"
-        onClick={() => navigate(-1)}
-      >
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        Back
-      </Button>
-      <h1 className="font-serif text-2xl sm:text-4xl font-bold mb-6 sm:mb-8">Shopping Cart</h1>
-
-      <div className="grid lg:grid-cols-3 gap-6 lg:gap-8 min-w-0">
-        <div className="lg:col-span-2 space-y-4 min-w-0 overflow-hidden">
-          {cartItems.map(({ product, quantity }) => (
-            <div key={product.id} className="border rounded-lg p-3 sm:p-4 min-w-0 overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
-                <Link to={`/product/${encodeURIComponent(product.id)}`} className="flex items-center gap-3 sm:gap-4 hover:opacity-80 transition-opacity min-w-0 flex-1 overflow-hidden">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden rounded-md">
-                    <img src={product.images?.[0] ?? "/placeholder.svg"} alt={product.name} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="min-w-0 flex-1 overflow-hidden max-w-full">
-                    <p className="font-semibold truncate block w-full" title={product.name}>{product.name}</p>
-                    <p className="text-sm text-muted-foreground">₹{product.price.toLocaleString()}</p>
-                    {product.stock !== undefined && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {product.stock} available in stock
-                      </p>
-                    )}
-                  </div>
-                </Link>
-                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                  <div className="flex items-center border rounded-lg">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (quantity === 1) {
-                          // Remove product when quantity is 1 and user clicks minus
-                          await removeFromCart(product.id);
-                          setCartItems(getCart());
-                        } else {
-                          const newQty = quantity - 1;
-                          const result = await updateQuantity(product.id, newQty);
-                          if (!result.success && result.message) {
-                            toast.error(result.message);
-                          } else {
-                            setCartItems(getCart());
-                          }
-                        }
-                      }}
-                    >
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span className="px-3 sm:px-4 py-2 min-w-[2.5rem] sm:min-w-[3rem] text-center text-sm">{quantity}</span>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const newQty = quantity + 1;
-                        if (newQty > (product.stock || 0)) {
-                          toast.error(`Only ${product.stock} items available in stock. Cannot exceed available quantity.`);
-                          return;
-                        }
-                        const result = await updateQuantity(product.id, newQty);
-                        if (!result.success && result.message) {
-                          toast.error(result.message);
-                        } else {
-                          setCartItems(getCart());
-                        }
-                      }}
-                      disabled={quantity >= (product.stock || 0)}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <Button 
-                    variant="destructive" 
-                    size="icon" 
-                    className="h-9 w-9 sm:h-10 sm:w-10 shrink-0"
-                    onClick={async (e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      await removeFromCart(product.id);
-                      setCartItems(getCart());
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))}
+    <div className="container px-3 sm:px-4 py-4 sm:py-8 min-w-0 overflow-x-hidden">
+      <div className="max-w-5xl mx-auto">
+        {/* Header matching reference */}
+        <div className="flex items-center gap-3 mb-4 sm:mb-6">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+            className="p-1.5 -ml-1.5 rounded-lg text-foreground hover:bg-primary/10 transition-colors"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h1 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase leading-tight">
+              Shopping Cart
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {totalUnits} {totalUnits === 1 ? "product" : "products"} in cart
+            </p>
+          </div>
         </div>
 
-        <div className="order-first lg:order-none">
-          <div className="bg-card rounded-lg p-4 sm:p-6 sticky top-20 sm:top-24">
-            <h2 className="font-serif text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Order Summary</h2>
-            
-            <div className="space-y-3 sm:space-y-4 mb-4 sm:mb-6">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-semibold">₹{subtotal.toLocaleString()}</span>
+        <div className="grid lg:grid-cols-3 gap-5 lg:gap-8 min-w-0 items-start">
+          {/* Left Column: Items + Promo Code */}
+          <div className="lg:col-span-2 space-y-3.5 min-w-0">
+            {cartItems.map(({ product, quantity }) => (
+              <div
+                key={product.id}
+                className="rounded-2xl border bg-card p-3 sm:p-4 shadow-sm min-w-0"
+              >
+                <div className="flex gap-3 min-w-0">
+                  <Link
+                    to={`/product/${encodeURIComponent(product.id)}`}
+                    className="w-16 h-20 sm:w-20 sm:h-24 shrink-0 overflow-hidden rounded-xl bg-muted/20"
+                  >
+                    <img
+                      src={product.images?.[0] ?? "/placeholder.svg"}
+                      alt={product.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </Link>
+
+                  <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/product/${encodeURIComponent(product.id)}`}
+                          className="font-serif font-semibold text-sm sm:text-base line-clamp-1 hover:text-primary transition-colors"
+                          title={product.name}
+                        >
+                          {product.name}
+                        </Link>
+                        {product.category && (
+                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                            {product.category}
+                            {product.stock !== undefined
+                              ? ` • ${product.stock} in stock`
+                              : ""}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label="Remove item"
+                        className="p-1 rounded-md text-destructive/80 hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
+                        onClick={async (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          await removeFromCart(product.id);
+                          setCartItems(getCart());
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm sm:text-base font-bold text-foreground">
+                        ₹{(product.price * quantity).toLocaleString()}
+                      </span>
+
+                      <div className="inline-flex items-center border rounded-lg bg-background h-8">
+                        <button
+                          type="button"
+                          className="h-full px-2.5 text-muted-foreground hover:text-primary transition-colors"
+                          aria-label="Decrease quantity"
+                          onClick={async (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (quantity === 1) {
+                              await removeFromCart(product.id);
+                              setCartItems(getCart());
+                            } else {
+                              const newQty = quantity - 1;
+                              const result = await updateQuantity(
+                                product.id,
+                                newQty
+                              );
+                              if (!result.success && result.message) {
+                                toast.error(result.message);
+                              } else {
+                                setCartItems(getCart());
+                              }
+                            }
+                          }}
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="px-2.5 text-xs sm:text-sm font-semibold min-w-[1.75rem] text-center">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          className="h-full px-2.5 text-muted-foreground hover:text-primary disabled:opacity-40 transition-colors"
+                          aria-label="Increase quantity"
+                          onClick={async (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const newQty = quantity + 1;
+                            if (newQty > (product.stock || 0)) {
+                              toast.error(
+                                `Only ${product.stock} items available in stock. Cannot exceed available quantity.`
+                              );
+                              return;
+                            }
+                            const result = await updateQuantity(
+                              product.id,
+                              newQty
+                            );
+                            if (!result.success && result.message) {
+                              toast.error(result.message);
+                            } else {
+                              setCartItems(getCart());
+                            }
+                          }}
+                          disabled={quantity >= (product.stock || 0)}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping</span>
-                <span className="font-semibold">
-                  {shipping === 0 ? "FREE" : `₹${shipping.toLocaleString()}`}
+            ))}
+
+            {/* Promo / Coupon Code Card */}
+            <div className="rounded-2xl border bg-card p-3.5 sm:p-4 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+                  <Tag className="h-4 w-4 text-primary" />
+                  <span>Promo / Coupon Code</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground">
+                  Try &ldquo;SAVITRI10&rdquo; or &ldquo;SAVITRI20&rdquo;
                 </span>
               </div>
-              <Separator />
-              <div className="flex justify-between text-lg">
-                <span className="font-semibold">Total</span>
-                <span className="font-bold">₹{total.toLocaleString()}</span>
+              <div className="flex items-center gap-2">
+                <Input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                  placeholder="Enter code (e.g. SAVITRI10)"
+                  className="h-10 bg-muted/40 border-border text-sm"
+                />
+                <Button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  className="h-10 px-5 rounded-xl bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold shrink-0"
+                >
+                  Apply
+                </Button>
               </div>
             </div>
+          </div>
 
-            <Link to="/checkout">
-              <Button size="lg" className="w-full h-11 sm:h-12">
-                Proceed to Checkout
-              </Button>
-            </Link>
+          {/* Right / Bottom: Totals & Checkout CTA */}
+          <div>
+            <div className="rounded-2xl border bg-card p-4 sm:p-6 shadow-sm lg:sticky lg:top-24 space-y-4">
+              <div className="space-y-2.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-semibold">
+                    ₹{subtotal.toLocaleString()}
+                  </span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-green-700">
+                    <span>Discount ({appliedCoupon}):</span>
+                    <span className="font-semibold">
+                      -₹{discount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Shipping:</span>
+                  <span className="font-semibold text-green-700">FREE</span>
+                </div>
+              </div>
 
-            <Link to="/products">
-              <Button variant="ghost" className="w-full mt-2 sm:mt-3 h-10">
-                Continue Shopping
-              </Button>
-            </Link>
+              <Separator />
+
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <p className="font-serif text-base sm:text-lg font-bold uppercase tracking-wide">
+                    Grand Total
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Inclusive of all taxes
+                  </p>
+                </div>
+                <span className="font-serif text-xl sm:text-2xl font-bold text-primary">
+                  ₹{total.toLocaleString()}
+                </span>
+              </div>
+
+              <Link to="/checkout" className="block">
+                <Button
+                  size="lg"
+                  className="w-full h-11 rounded-xl uppercase tracking-wider text-xs sm:text-sm font-semibold"
+                >
+                  Proceed to Checkout
+                  <ChevronRight className="h-4 w-4 ml-1.5" />
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

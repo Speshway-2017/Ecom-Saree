@@ -66,12 +66,12 @@ const Home = () => {
       )}
 
       {banners.length > 0 && (
-        <section className="py-6 md:py-12 w-full" style={{ marginLeft: 'calc(-50vw + 50%)', marginRight: 'calc(-50vw + 50%)', width: '100vw' }}>
-          <div className="w-full aspect-[16/5] min-h-[140px] md:min-h-[200px] overflow-hidden flex items-center justify-center bg-background">
-            <img 
-              src={banners[0]} 
-              alt="Banner" 
-              className="w-full h-full md:object-cover md:object-center object-contain object-center" 
+        <section className="py-4 md:py-12 px-4 md:px-0 w-full">
+          <div className="w-full md:aspect-[16/5] md:min-h-[200px] overflow-hidden rounded-xl md:rounded-none shadow-sm md:shadow-none bg-background">
+            <img
+              src={banners[0]}
+              alt="Banner"
+              className="w-full h-auto md:h-full md:object-cover md:object-center block"
             />
           </div>
         </section>
@@ -138,27 +138,6 @@ const Home = () => {
           </div>
         </section>
       )}
-
-      {/* Editorial Section */}
-      <section className="py-6 md:py-16 bg-primary text-primary-foreground">
-        <div className="container px-4">
-          <div className="max-w-3xl mx-auto text-center space-y-4 md:space-y-6">
-            <h2 className="font-serif text-2xl md:text-4xl font-bold">
-              Crafted with Tradition
-            </h2>
-            <p className="text-base md:text-lg opacity-90">
-              Each saree in our collection is a masterpiece, handwoven by skilled artisans
-              using time-honored techniques passed down through generations. Experience the
-              perfect blend of heritage and contemporary elegance.
-            </p>
-            <Link to="/pages/about-us">
-              <Button size="lg" variant="secondary" className="mt-2 md:mt-4">
-                Learn Our Story
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </section>
     </div>
   );
 };
@@ -179,34 +158,17 @@ function CategoryTilesSection() {
   return (
     <section className="py-6 md:py-16 bg-background">
       <div className="container px-0 md:px-4">
-        <h2 className="font-serif text-2xl md:text-4xl font-bold mb-4 md:mb-8 px-4 md:px-0">Shop by Category</h2>
-        <div className="md:hidden relative">
-          <div className="overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory scrollbar-hide flex gap-2 px-4" ref={categoryScrollRef}>
-            {displayTiles.map((t) => (
-              <Link key={t.category} to={`/products?category=${encodeURIComponent(t.category.toLowerCase())}`} className="group snap-start shrink-0">
-                <div className="rounded-lg overflow-hidden border border-border/80 bg-card shadow-sm w-36 md:w-40 min-w-0">
-                  <div className="aspect-[2/3] w-full bg-background">
-                    <img
-                      src={t.image || "/placeholder.svg"}
-                      alt={t.category}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <div className="p-2 min-w-0">
-                    <div className="text-sm font-semibold truncate">{t.category}</div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+        <div className="flex items-center justify-between mb-4 md:mb-8 px-4 md:px-0">
+          <h2 className="font-serif text-2xl md:text-4xl font-bold">Shop by Category</h2>
           {displayTiles.length > 2 && (
-            <>
+            <div className="flex items-center gap-1.5 md:hidden">
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 z-10 h-9 w-9 rounded-full bg-background/90 shadow-md border"
-                onClick={() => categoryScrollRef.current?.scrollBy({ left: -categoryScrollRef.current.clientWidth, behavior: "smooth" })}
+                aria-label="Scroll categories left"
+                className="h-8 w-8 rounded-full border-primary/30 hover:bg-primary/10 hover:text-primary"
+                onClick={() => categoryScrollRef.current?.scrollBy({ left: -(categoryScrollRef.current.clientWidth + 12), behavior: "smooth" })}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -214,13 +176,43 @@ function CategoryTilesSection() {
                 type="button"
                 variant="outline"
                 size="icon"
-                className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 z-10 h-9 w-9 rounded-full bg-background/90 shadow-md border"
-                onClick={() => categoryScrollRef.current?.scrollBy({ left: categoryScrollRef.current.clientWidth, behavior: "smooth" })}
+                aria-label="Scroll categories right"
+                className="h-8 w-8 rounded-full border-primary/30 hover:bg-primary/10 hover:text-primary"
+                onClick={() => categoryScrollRef.current?.scrollBy({ left: categoryScrollRef.current.clientWidth + 12, behavior: "smooth" })}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
-            </>
+            </div>
           )}
+        </div>
+        <div className="md:hidden px-4">
+          <div
+            ref={categoryScrollRef}
+            className="flex gap-3 overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory touch-pan-x scrollbar-hide"
+          >
+            {displayTiles.map((t) => (
+              <Link
+                key={t.category}
+                to={`/products?category=${encodeURIComponent(t.category.toLowerCase())}`}
+                className="group block w-[calc(50%-6px)] shrink-0 snap-start min-w-0"
+              >
+                <div className="rounded-xl overflow-hidden border border-border/60 bg-card shadow-sm min-w-0">
+                  <div className="aspect-[3/4] w-full bg-muted/20 overflow-hidden">
+                    <img
+                      src={t.image || "/placeholder.svg"}
+                      alt={t.category}
+                      className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="p-2.5 min-w-0 text-center">
+                    <div className="text-sm font-serif font-semibold truncate">
+                      {t.category}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
         <div className="hidden md:grid grid-cols-6 gap-4">
           {displayTiles.map((t) => (

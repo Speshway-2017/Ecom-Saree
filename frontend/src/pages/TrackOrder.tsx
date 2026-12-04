@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiBase } from "@/lib/auth";
-import { Package, Search } from "lucide-react";
+import { ArrowLeft, Package, Search } from "lucide-react";
 
 type ProgressT = { placed?: number; dispatched?: number; in_transit?: number; out_for_delivery?: number; delivered?: number };
 type Item = { productId: string; trackingId?: string; name: string; image?: string; quantity: number; price?: number; progress?: ProgressT };
@@ -67,8 +67,21 @@ const TrackOrder = () => {
   };
 
   return (
-    <div className="container px-4 py-8">
+    <div className="container px-4 py-6 sm:py-8">
       <div className="max-w-4xl mx-auto">
+        <div className="mb-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/account"))}
+            className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            Back
+          </Button>
+        </div>
+
         <div className="text-center mb-8">
           <h1 className="font-serif text-3xl md:text-4xl font-bold mb-2">Track Your Order</h1>
           <p className="text-muted-foreground">Enter your 12-digit tracking ID to check your order status</p>
@@ -90,7 +103,7 @@ const TrackOrder = () => {
                     setError(null);
                   }}
                   maxLength={12}
-                  className="text-center text-lg tracking-widest"
+                  className="text-center text-sm sm:text-lg tracking-wide sm:tracking-widest"
                 />
                 <Button type="submit" disabled={loading || trackingId.length !== 12}>
                   <Search className="h-4 w-4 mr-2" />

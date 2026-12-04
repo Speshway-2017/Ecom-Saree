@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, CreditCard, MapPin, ShieldCheck, Banknote, Pencil, Check, Phone, Zap, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,10 +17,33 @@ const Checkout = () => {
   const [items, setItems] = useState<{ product: { id: string; name: string; images: string[]; price: number }; quantity: number }[]>([]);
   const [pmethod, setPmethod] = useState("razorpay");
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
-  const [addr, setAddr] = useState({ first: "", last: "", email: "", phone: "", address: "", city: "", state: "", pincode: "" });
+  const [addr, setAddr] = useState(() => {
+    try {
+      const saved = localStorage.getItem("saved_shipping_address");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          return {
+            first: parsed.first || "",
+            last: parsed.last || "",
+            email: parsed.email || "",
+            phone: parsed.phone || "",
+            address: parsed.address || "",
+            city: parsed.city || "",
+            state: parsed.state || "",
+            pincode: parsed.pincode || "",
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return { first: "", last: "", email: "", phone: "", address: "", city: "", state: "", pincode: "" };
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [shippingCharges, setShippingCharges] = useState<Array<{ state: string; city: string; charge: number }>>([]);
   const [taxPercent, setTaxPercent] = useState(0);
+  const [editingAddress, setEditingAddress] = useState<boolean>(false);
   
   const validateEmail = (email: string): boolean => {
     return isValidEmailFormat(email);
@@ -151,19 +175,141 @@ const Checkout = () => {
   
   const canPlace = items.length > 0 && areAllFieldsFilled();
 
-  return (
-    <div className="container px-4 py-8">
-      <h1 className="font-serif text-3xl md:text-4xl font-bold mb-8">Checkout</h1>
+  useEffect(() => {
+    if (!getToken()) return;
+    (async () => {
+      try {
+        const [ordersRes, meRes] = await Promise.all([
+          authFetch("/api/orders"),
+          authFetch("/api/auth/me"),
+        ]);
+        if (ordersRes.ok) {
+          const orders = await ordersRes.json();
+          const latest = Array.isArray(orders) ? orders[0]?.shipping : null;
+          if (latest && latest.first && latest.phone && latest.address && latest.city && latest.state && latest.pincode) {
+            const loaded = {
+              first: String(latest.first || ""),
+              last: String(latest.last || ""),
+              email: String(latest.email || ""),
+              phone: String(latest.phone || ""),
+              address: typeof latest.address === "string" ? latest.address : String(latest.address?.line1 || ""),
+              city: String(latest.city || ""),
+              state: String(latest.state || ""),
+              pincode: String(latest.pincode || latest.postalCode || ""),
+            };
+            setAddr((prev) => (prev.address ? prev : loaded));
+            try {
+              if (!localStorage.getItem("saved_shipping_address")) {
+                localStorage.setItem("saved_shipping_address", JSON.stringify(loaded));
+              }
+            } catch {
+              // ignore
+            }
+            return;
+          }
+        }
+        if (meRes.ok) {
+          const me = await meRes.json();
+          const parts = String(me?.name || "").trim().split(/\s+/).filter(Boolean);
+          setAddr((prev) => ({
+            ...prev,
+            first: prev.first || parts[0] || "",
+            last: prev.last || parts.slice(1).join(" ") || "",
+            email: prev.email || String(me?.email || ""),
+          }));
+        }
+      } catch {
+        // ignore
+      }
+    })();
+  }, []);
 
-      <div className="grid lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-card rounded-lg p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="font-serif text-2xl font-bold">Shipping Address</h2>
-              <div className="text-sm text-muted-foreground">Information ▸ Shipping ▸ Payment</div>
+  const totalUnits = items.reduce((s, it) => s + it.quantity, 0);
+
+  return (
+    <div className="container px-3 sm:px-4 py-4 sm:py-8">
+      <div className="max-w-5xl mx-auto">
+        {/* Header matching reference */}
+        <div className="flex items-center gap-3 mb-5 sm:mb-6">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+            className="p-1.5 -ml-1.5 rounded-lg text-foreground hover:bg-primary/10 transition-colors"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" />
             </div>
-            <div className="grid gap-4">
-              <div className="grid sm:grid-cols-2 gap-4">
+            <div className="min-w-0">
+              <h1 className="font-serif text-base sm:text-2xl font-bold tracking-wide uppercase leading-tight truncate">
+                Checkout &amp; Delivery
+              </h1>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                Fast Doorstep Shipping &amp; Secure Checkout
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-5 lg:gap-8 items-start">
+          <div className="lg:col-span-2 space-y-5">
+            {/* 1. Delivery Address */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-foreground">
+                  1. Delivery Address
+                </h2>
+                {!editingAddress && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAddress(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary/20 text-foreground hover:bg-secondary/30 text-[11px] font-semibold transition-colors shrink-0"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Edit
+                  </button>
+                )}
+              </div>
+
+              {!editingAddress ? (
+                <div className="rounded-2xl border-2 border-secondary/60 bg-card p-4 shadow-sm space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="h-7 w-7 rounded-full bg-secondary/20 text-primary flex items-center justify-center shrink-0">
+                        <Home className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="font-semibold text-sm truncate capitalize">
+                        {(addr.first || addr.last) ? `${addr.first} ${addr.last}`.trim() : "Savitri Customer"}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-bold uppercase shrink-0">
+                      <Check className="h-3 w-3" />
+                      Deliver Here
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    {addr.address
+                      ? `${addr.address}, ${addr.city}, ${addr.state}`
+                      : "Tap Edit to add your street address, city & state"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5 text-primary" />
+                      {addr.phone ? `+91 ${addr.phone}` : "Add phone"}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-primary" />
+                      PIN: {addr.pincode || "------"}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-card rounded-2xl border p-3.5 sm:p-5 shadow-sm">
+                  <div className="grid gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label htmlFor="firstName">First Name *</Label>
                   <Input 
@@ -261,7 +407,7 @@ const Checkout = () => {
                 />
                 {errors.address && <p className="text-sm text-red-500 mt-1">{errors.address}</p>}
               </div>
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <Label htmlFor="state">State *</Label>
                   <Select 
@@ -286,99 +432,168 @@ const Checkout = () => {
                   </Select>
                   {errors.state && <p className="text-sm text-red-500 mt-1">{errors.state}</p>}
                 </div>
-                <div>
-                  <Label htmlFor="city">City *</Label>
-                  <Select 
-                    value={addr.city} 
-                    onValueChange={(value) => {
-                      setAddr({ ...addr, city: value });
-                      if (errors.city) {
-                        const newErrors = { ...errors };
-                        delete newErrors.city;
-                        setErrors(newErrors);
-                      }
-                    }} 
-                    disabled={!addr.state}
-                  >
-                    <SelectTrigger id="city" className={errors.city ? "border-red-500" : ""}>
-                      <SelectValue placeholder="Select City" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {addr.state && stateCities[addr.state]?.map((city) => (
-                        <SelectItem key={city} value={city}>{city}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.city && <p className="text-sm text-red-500 mt-1">{errors.city}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="pincode">Pincode *</Label>
-                  <Input 
-                    id="pincode" 
-                    maxLength={6}
-                    value={addr.pincode} 
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/\D/g, '');
-                      setAddr({ ...addr, pincode: value });
-                      if (errors.pincode) {
-                        const newErrors = { ...errors };
-                        delete newErrors.pincode;
-                        setErrors(newErrors);
-                      }
-                    }}
-                    placeholder="e.g. 560001"
-                    className={errors.pincode ? "border-red-500" : ""}
-                  />
-                  {errors.pincode && <p className="text-sm text-red-500 mt-1">{errors.pincode}</p>}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-card rounded-lg p-6">
-            <h2 className="font-serif text-2xl font-bold mb-6">Payment Method</h2>
-            <RadioGroup value={pmethod} onValueChange={setPmethod}>
-              <div className="flex items-center space-x-2 p-4 border rounded-lg">
-                <RadioGroupItem value="razorpay" id="razorpay" />
-                <Label htmlFor="razorpay" className="flex-1 cursor-pointer">Razorpay (Cards, UPI, Wallets, Net Banking)</Label>
-              </div>
-              <div className="flex items-center space-x-2 p-4 border rounded-lg mt-4">
-                <RadioGroupItem value="cod" id="cod" />
-                <Label htmlFor="cod" className="flex-1 cursor-pointer">Cash on Delivery</Label>
-              </div>
-            </RadioGroup>
-          </div>
-        </div>
-
-        <div>
-          <div className="bg-card rounded-lg p-6 sticky top-24">
-            <h2 className="font-serif text-2xl font-bold mb-6">Order Summary</h2>
-            <div className="space-y-3 mb-4">
-              {items.map((it, idx) => (
-                <div key={idx} className="flex items-center gap-3 min-w-0">
-                  <img src={(it.product.images || ["/placeholder.svg"])[0]} alt={it.product.name} className="w-14 h-14 rounded object-cover shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium break-words-safe">{it.product.name}</div>
-                    <div className="text-xs text-muted-foreground">Qty: {it.quantity}</div>
+                <div className="grid grid-cols-2 sm:contents gap-3">
+                  <div>
+                    <Label htmlFor="city">City *</Label>
+                    <Select 
+                      value={addr.city} 
+                      onValueChange={(value) => {
+                        setAddr({ ...addr, city: value });
+                        if (errors.city) {
+                          const newErrors = { ...errors };
+                          delete newErrors.city;
+                          setErrors(newErrors);
+                        }
+                      }} 
+                      disabled={!addr.state}
+                    >
+                      <SelectTrigger id="city" className={errors.city ? "border-red-500" : ""}>
+                        <SelectValue placeholder="City" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {addr.state && stateCities[addr.state]?.map((city) => (
+                          <SelectItem key={city} value={city}>{city}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.city && <p className="text-sm text-red-500 mt-1">{errors.city}</p>}
                   </div>
-                  <div className="text-sm font-semibold">₹{Number(it.product.price) * it.quantity}</div>
+                  <div>
+                    <Label htmlFor="pincode">Pincode *</Label>
+                    <Input 
+                      id="pincode" 
+                      maxLength={6}
+                      value={addr.pincode} 
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        setAddr({ ...addr, pincode: value });
+                        if (errors.pincode) {
+                          const newErrors = { ...errors };
+                          delete newErrors.pincode;
+                          setErrors(newErrors);
+                        }
+                      }}
+                      placeholder="560001"
+                      className={errors.pincode ? "border-red-500" : ""}
+                    />
+                    {errors.pincode && <p className="text-sm text-red-500 mt-1">{errors.pincode}</p>}
+                  </div>
                 </div>
-              ))}
-            </div>
-            <div className="space-y-4 mb-6">
-              <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-semibold">₹{subtotal}</span></div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping</span>
-                <span className="font-semibold">{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
               </div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span className="font-semibold">₹{tax}</span></div>
-              <Separator />
-              <div className="flex justify-between text-lg"><span className="font-semibold">Total</span><span className="font-bold">₹{total}</span></div>
+              </div>
+                  <div className="grid grid-cols-2 gap-2.5 mt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full h-10 rounded-xl text-xs font-semibold uppercase tracking-wider"
+                      onClick={() => setEditingAddress(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full h-10 rounded-xl text-xs font-semibold uppercase tracking-wider"
+                      onClick={() => {
+                        if (!validateAllFields()) {
+                          toast.error("Please fill all fields correctly");
+                          return;
+                        }
+                        try {
+                          localStorage.setItem("saved_shipping_address", JSON.stringify(addr));
+                        } catch {
+                          // ignore
+                        }
+                        setEditingAddress(false);
+                        toast.success("Delivery address saved");
+                      }}
+                    >
+                      Save &amp; Deliver Here
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-            <Button size="lg" className="w-full" disabled={pmethod === "razorpay" && !razorpayLoaded} onClick={async () => {
+
+            {/* 2. Select Payment Method */}
+            <div className="space-y-2.5">
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-foreground">
+                2. Select Payment Method
+              </h2>
+              <RadioGroup value={pmethod} onValueChange={setPmethod} className="space-y-2.5">
+                <label
+                  htmlFor="razorpay"
+                  className={`flex items-center gap-3 p-3.5 border-2 rounded-2xl bg-card cursor-pointer transition-colors ${
+                    pmethod === "razorpay"
+                      ? "border-primary shadow-sm"
+                      : "border-border hover:border-primary/40"
+                  }`}
+                >
+                  <div className="h-10 w-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                    <Zap className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-semibold">Razorpay Online Payment</p>
+                      <span className="px-1.5 py-0.5 rounded bg-green-100 text-green-700 text-[10px] font-bold uppercase">
+                        Official
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">UPI, Cards, NetBanking &amp; Wallets</p>
+                  </div>
+                  <RadioGroupItem value="razorpay" id="razorpay" />
+                </label>
+
+                <label
+                  htmlFor="cod"
+                  className={`flex items-center gap-3 p-3.5 border-2 rounded-2xl bg-card cursor-pointer transition-colors ${
+                    pmethod === "cod"
+                      ? "border-primary shadow-sm"
+                      : "border-border hover:border-primary/40"
+                  }`}
+                >
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Banknote className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">Cash on Delivery (COD)</p>
+                    <p className="text-xs text-muted-foreground">Pay in cash upon doorstep delivery</p>
+                  </div>
+                  <RadioGroupItem value="cod" id="cod" />
+                </label>
+              </RadioGroup>
+            </div>
+          </div>
+
+          {/* 3. Order Bill Details */}
+          <div>
+            <div className="bg-card rounded-2xl border p-4 sm:p-6 shadow-sm lg:sticky lg:top-24">
+              <h2 className="font-serif text-base sm:text-lg font-bold mb-3.5">Order Bill Details</h2>
+              <div className="space-y-2.5 mb-4 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Items Subtotal ({totalUnits})</span>
+                  <span className="font-semibold">₹{subtotal.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Delivery &amp; Handling</span>
+                  <span className="font-semibold text-green-700">{shipping === 0 ? "FREE" : `₹${shipping.toLocaleString()}`}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Taxes &amp; Duties</span>
+                  <span className="font-semibold">₹{tax.toLocaleString()}</span>
+                </div>
+                <Separator />
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="font-bold text-sm sm:text-base">Total Payable Amount:</span>
+                  <span className="font-serif text-xl sm:text-2xl font-bold text-primary">₹{total.toLocaleString()}</span>
+                </div>
+              </div>
+              <Button size="lg" className="w-full h-11 rounded-xl uppercase tracking-wider text-xs sm:text-sm font-semibold" disabled={pmethod === "razorpay" && !razorpayLoaded} onClick={async () => {
               // Validate all fields before proceeding
               if (!validateAllFields()) {
-                toast.error("Please fill all fields correctly");
+                setEditingAddress(true);
+                toast.error("Please complete your delivery address");
                 return;
               }
               
@@ -526,10 +741,12 @@ const Checkout = () => {
               }
             }}>
               {pmethod === "razorpay" ? "Pay with Razorpay" : "Place Order"}
+              <ChevronRight className="h-4 w-4 ml-1.5" />
             </Button>
             <p className="text-xs text-muted-foreground text-center mt-4">By placing your order, you agree to our Terms & Conditions</p>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

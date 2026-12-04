@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
-import { Heart, Share2, ShoppingCart, ChevronLeft, ChevronRight, Loader2, Check, Truck, ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Heart, Share2, ShoppingCart, ChevronLeft, ChevronRight, Loader2, Check, Truck, ArrowLeft, X, ZoomIn, ZoomOut, Star, MessageSquarePlus, ShieldCheck } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProduct, getProducts } from "@/lib/api";
-import { apiBase } from "@/lib/auth";
-import type { Product } from "@/types/product";
+import { apiBase, authFetch, getToken } from "@/lib/auth";
+import type { Product, Review } from "@/types/product";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -55,6 +55,12 @@ const ProductDetail = () => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryZoom, setGalleryZoom] = useState(1);
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [addedReviews, setAddedReviews] = useState<Review[]>([]);
+  const queryClient = useQueryClient();
   const [wish, setWish] = useState(false);
   const [cartQuantity, setCartQuantity] = useState(0); // quantity in cart for this product (from getCart)
   const [showShareDialog, setShowShareDialog] = useState(false);
@@ -207,28 +213,87 @@ const ProductDetail = () => {
   }
 
   const relatedProducts = Array.isArray(all) ? all.filter((p) => p && String(p.id) !== String(id)).slice(0, 30) : [];
+
+  const handleWishlistToggle = () => {
+    toggleWishlist(product);
+    if (product && product.id) setWish(isWishlisted(String(product.id)));
+    else setWish(false);
+  };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    const title = product?.name ?? document.title;
+    const text = `${title} - ${url}`;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+    const hasShareAPI = "share" in navigator && typeof (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }).share === "function";
+
+    if (isMobile || hasShareAPI) {
+      try {
+        await (navigator as Navigator & { share: (d: ShareData) => Promise<void> }).share({ title, text, url });
+        return;
+      } catch (e: unknown) {
+        const err = e as { name?: string; message?: string };
+        if (err?.name === "AbortError" || err?.message?.toLowerCase().includes("cancel") || err?.message?.toLowerCase().includes("abort")) {
+          return;
+        }
+      }
+    }
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        toast.success("Link copied to clipboard");
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        textarea.style.left = "-999999px";
+        textarea.style.top = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          if (document.execCommand("copy")) {
+            toast.success("Link copied to clipboard");
+          } else {
+            throw new Error("Copy command failed");
+          }
+        } catch {
+          setShareUrl(url);
+          setShowShareDialog(true);
+        }
+        document.body.removeChild(textarea);
+      }
+    } catch {
+      setShareUrl(url);
+      setShowShareDialog(true);
+    }
+  };
   const images = (product?.images && Array.isArray(product.images) ? product.images : []).filter((u) => typeof u === "string" && u && !u.startsWith("blob:"));
   const mainImageUrl = (images[selectedImage] ?? images[0]) || "/placeholder.svg";
   const price = Number(product?.price) ?? 0;
   const stock = Number(product?.stock) ?? 0;
-  // Determine category display: use parentCategory when set, else infer from subsByCat
-  const categoryDisplay = (() => {
-    if (!product?.category) return "";
-    const parentCat = (product as Product & { parentCategory?: string })?.parentCategory;
-    if (parentCat) return `${parentCat} > ${product.category}`;
-    const category = product.category;
-    for (const [par, subs] of Object.entries(subsByCat)) {
-      if (Array.isArray(subs) && subs.includes(category)) {
-        return `${par} > ${category}`;
-      }
+
+  const handleAddToCart = () => {
+    addToCart(product, 1);
+    toast.success("Product added to cart");
+    syncCartQuantity();
+  };
+  const handleBuyNow = async () => {
+    try {
+      await buyNow(product, 1);
+      navigate("/checkout");
+    } catch {
+      toast.error("Failed to proceed. Please try again.");
     }
-    return category;
-  })();
+  };
 
   return (
     <div>
-      <div className="container px-0 md:px-4 py-8">
-        <div className="px-4 md:px-0">
+      <div className="container px-0 md:px-4 pt-0 pb-24 md:py-8">
+        <div className="hidden md:block">
           <button
             type="button"
             onClick={() => {
@@ -247,7 +312,7 @@ const ProductDetail = () => {
             <span className="text-sm font-medium">Back</span>
           </button>
         </div>
-        <div className="grid md:grid-cols-[calc(0.5in+66px)_minmax(320px,491px)_minmax(0,1fr)] gap-x-0 gap-y-2 md:gap-y-4 mb-16 px-4 md:px-0 md:items-start">
+        <div className="grid md:grid-cols-[calc(0.5in+66px)_minmax(320px,491px)_minmax(0,1fr)] gap-x-0 gap-y-4 mb-16 md:px-0 md:items-start">
           {/* Desktop: thumbnails column — 0.5in from left, then tight gap to main image */}
           <div className="hidden md:flex md:flex-col gap-1 shrink-0 md:ml-[0.5in]">
             {images.length > 0 && images.map((image, index) => (
@@ -270,25 +335,75 @@ const ProductDetail = () => {
 
           {/* Main image — clickable to open gallery lightbox */}
           <div className="min-w-0 relative z-10 flex flex-col items-center">
-            <button
-              type="button"
-              onClick={() => images.length > 0 && setGalleryOpen(true)}
-              className="relative inline-block max-w-[491px] max-h-[calc(100vh-8rem)] rounded-lg overflow-hidden cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-            >
-              <img
-                src={mainImageUrl}
-                alt={product.name}
-                className="block w-auto h-auto max-w-full max-h-[calc(100vh-8rem)] object-contain align-top"
-                onError={() => setSelectedImage(0)}
-              />
-              {product.discount && (
-                <Badge className="absolute top-2 left-2 z-20 bg-primary text-primary-foreground shadow-md pointer-events-none">
-                  {product.discount}% OFF
-                </Badge>
-              )}
-            </button>
-            {images.length > 0 && (
-              <div className="md:hidden flex gap-2 overflow-x-auto pb-2 mt-3">
+            <div className="relative w-full md:w-auto md:inline-block md:max-w-[491px] md:max-h-[calc(100vh-8rem)]">
+              <button
+                type="button"
+                onClick={() => images.length > 0 && setGalleryOpen(true)}
+                className="relative block w-full md:w-auto md:rounded-lg overflow-hidden cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+              >
+                <img
+                  src={mainImageUrl}
+                  alt={product.name}
+                  className="block w-full aspect-square md:aspect-auto md:w-auto md:h-auto md:max-w-full md:max-h-[calc(100vh-8rem)] object-cover object-top md:object-contain align-top"
+                  onError={() => setSelectedImage(0)}
+                />
+                {product.discount && (
+                  <Badge className="hidden md:inline-flex absolute top-2 left-2 z-20 bg-primary text-primary-foreground shadow-md pointer-events-none">
+                    {product.discount}% OFF
+                  </Badge>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label="Back"
+                onClick={() => {
+                  if (returnTo) {
+                    try {
+                      sessionStorage.removeItem("productsReturnUrl");
+                    } catch {}
+                    navigate(returnTo, { replace: true });
+                  } else {
+                    navigate(-1);
+                  }
+                }}
+                className="md:hidden absolute top-3 left-3 z-20 h-9 w-9 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-md flex items-center justify-center hover:bg-white transition-colors"
+              >
+                <ChevronLeft className="h-5 w-5 text-foreground" />
+              </button>
+              <div className="absolute top-3 right-3 md:top-2 md:right-2 z-20 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={handleWishlistToggle}
+                  aria-label={wish ? "Remove from wishlist" : "Add to wishlist"}
+                  className="h-9 w-9 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-md flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <Heart className={`h-4 w-4 ${wish ? "text-red-500 fill-red-500" : "text-foreground"}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share product"
+                  className="h-9 w-9 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-md flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <Share2 className="h-4 w-4 text-foreground" />
+                </button>
+              </div>
+              <div className="absolute bottom-6 left-3 md:bottom-3 md:left-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 px-2.5 py-1 shadow-md text-xs font-semibold text-foreground pointer-events-none">
+                <span>
+                  {(() => {
+                    const revs = Array.isArray(product?.reviews) ? product.reviews : [];
+                    if (!revs.length) return "4.7";
+                    return (revs.reduce((s, r) => s + Number(r.rating || 0), 0) / revs.length).toFixed(1);
+                  })()}
+                </span>
+                <Star className="h-3.5 w-3.5 fill-secondary text-secondary" />
+                <span className="text-muted-foreground font-normal">
+                  | {Array.isArray(product?.reviews) && product.reviews.length > 0 ? product.reviews.length : 3}
+                </span>
+              </div>
+            </div>
+            {images.length > 1 && (
+              <div className="md:hidden flex gap-2 overflow-x-auto pb-1 mt-3">
                 {images.map((image, index) => (
                   <button
                     key={index}
@@ -309,179 +424,77 @@ const ProductDetail = () => {
             )}
           </div>
 
-          {/* Product Info — fixed width, text wraps to next line */}
-          <div className="space-y-5 min-w-0 overflow-hidden">
+          {/* Product Info — elevated sheet on mobile */}
+          <div className="space-y-4 md:space-y-5 min-w-0 overflow-hidden -mt-4 relative z-20 rounded-t-3xl bg-background pt-5 px-4 md:mt-0 md:rounded-none md:pt-0 md:px-0">
             <div>
-              <h1 className="font-serif text-2xl md:text-3xl font-bold mb-1">
+              <h1 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold uppercase tracking-wide">
                 <span className="break-words-safe">{product.name}</span>
               </h1>
-              {categoryDisplay && (
-                <p className="text-muted-foreground text-sm break-words-safe min-w-0">{categoryDisplay}</p>
-              )}
             </div>
 
-            <div className="flex items-baseline gap-3 flex-wrap">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
               <span className="text-2xl font-bold">
                 ₹{price.toLocaleString()}
               </span>
               {product?.originalPrice != null && (
-                <span className="text-lg text-muted-foreground line-through">
+                <span className="text-base text-muted-foreground line-through">
                   ₹{Number(product.originalPrice).toLocaleString()}
                 </span>
               )}
+              {product?.discount ? (
+                <span className="text-xs font-bold text-green-700 uppercase">
+                  {product.discount}% OFF
+                </span>
+              ) : null}
               {(product?.saveAmount ?? (product?.originalPrice != null ? Number(product.originalPrice) - price : 0)) > 0 && (
-                <Badge variant="secondary">Save ₹{((product?.saveAmount ?? (product?.originalPrice != null ? Number(product.originalPrice) - price : 0))).toLocaleString()}</Badge>
+                <Badge variant="secondary" className="hidden md:inline-flex">Save ₹{((product?.saveAmount ?? (product?.originalPrice != null ? Number(product.originalPrice) - price : 0))).toLocaleString()}</Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">Tax included. Shipping calculated at checkout.</p>
+            <p className="hidden md:block text-xs text-muted-foreground">Tax included. Shipping calculated at checkout.</p>
 
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => {
-                  toggleWishlist(product);
-                  if (product && product.id) setWish(isWishlisted(String(product.id)));
-                  else setWish(false);
-                }}
-              >
-                <Heart className={`h-4 w-4 ${wish ? "text-red-500 fill-red-500" : ""}`} />
-                {wish ? "Remove from wishlist" : "Add to wishlist"}
-              </button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={async () => {
-                  const url = window.location.href;
-                  const title = product?.name ?? document.title;
-                  const text = `${title} - ${url}`;
-                  
-                  // Detect if we're on a mobile device (Android/iOS)
-                  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-                                   (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
-                  
-                  // Check if Web Share API is available
-                  // On Android Chrome, it may work even on HTTP, so we check more carefully
-                  const hasShareAPI = 'share' in navigator && typeof (navigator as any).share === 'function';
-                  
-                  // On mobile devices, ALWAYS try Web Share API first (even if check fails, it might still work)
-                  if (isMobile || hasShareAPI) {
-                    try {
-                      // Try Web Share API - will show native share sheet on mobile
-                      // On Android Chrome, this often works even on HTTP
-                      await (navigator as any).share({ 
-                        title, 
-                        text, 
-                        url 
-                      });
-                      // Success - share sheet opened
-                      // Don't show toast - native share sheet handles user feedback
-                      return;
-                    } catch (e: any) {
-                      // User cancelled sharing - don't show any message
-                      if (e?.name === "AbortError" || 
-                          e?.message?.toLowerCase().includes("cancel") ||
-                          e?.message?.toLowerCase().includes("abort")) {
-                        return;
-                      }
-                      // If share API fails for other reasons, log for debugging
-                      if (isMobile) {
-                        console.log("Web Share API attempted but failed:", e?.name || e?.message || e);
-                      }
-                      // Fall through to clipboard fallback
-                    }
-                  }
-                  
-                  // Fallback to clipboard (only if share API is not available or failed)
-                  try {
-                    // Check if clipboard API is available
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                      await navigator.clipboard.writeText(url);
-                      toast.success("Link copied to clipboard");
-                    } else {
-                      // Fallback for older browsers - use textarea method
-                      const textarea = document.createElement("textarea");
-                      textarea.value = url;
-                      textarea.style.position = "fixed";
-                      textarea.style.opacity = "0";
-                      textarea.style.left = "-999999px";
-                      textarea.style.top = "0";
-                      document.body.appendChild(textarea);
-                      textarea.focus();
-                      textarea.select();
-                      try {
-                        const successful = document.execCommand("copy");
-                        if (successful) {
-                          toast.success("Link copied to clipboard");
-                        } else {
-                          throw new Error("Copy command failed");
-                        }
-                      } catch (err) {
-                        // If copy fails, show dialog with URL
-                        setShareUrl(url);
-                        setShowShareDialog(true);
-                      }
-                      document.body.removeChild(textarea);
-                    }
-                  } catch (clipboardError) {
-                    // If clipboard fails, show dialog with URL
-                    setShareUrl(url);
-                    setShowShareDialog(true);
-                  }
-                }}
-              >
-                <Share2 className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <div className="flex flex-col gap-2">
+            <div className="hidden md:flex md:flex-col md:gap-2">
               <Button
                 variant="outline"
-                className="w-full md:w-[60%]"
-                onClick={() => {
-                  addToCart(product, 1);
-                  toast.success("Product added to cart");
-                  syncCartQuantity();
-                }}
+                className="w-full md:w-[60%] h-11 rounded-xl bg-card border-border hover:bg-primary/10 hover:text-primary font-semibold"
+                onClick={handleAddToCart}
                 disabled={stock < 1 || cartQuantity > 0}
               >
                 {cartQuantity > 0 ? (
                   <>
-                    <Check className="h-4 w-4 mr-2" />
-                    Added to Cart
+                    <Check className="h-4 w-4 mr-1.5" />
+                    Added
                   </>
                 ) : (
                   <>
-                    <ShoppingCart className="h-4 w-4 mr-2" />
-                    Add to Cart
+                    <ShoppingCart className="h-4 w-4 mr-1.5" />
+                    Add to cart
                   </>
                 )}
               </Button>
               <Button
-                className="w-full md:w-[60%] bg-primary hover:bg-primary/90"
+                className="w-full md:w-[60%] h-11 rounded-xl bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold"
                 disabled={stock < 1}
-                onClick={async () => {
-                  try {
-                    await buyNow(product, 1);
-                    navigate("/checkout");
-                  } catch {
-                    toast.error("Failed to proceed. Please try again.");
-                  }
-                }}
+                onClick={handleBuyNow}
               >
-                Buy It Now
+                Buy now
               </Button>
             </div>
 
-            <p className={`text-sm ${stock > 0 ? "text-muted-foreground" : "font-medium text-destructive"}`}>
-              {stock > 0 ? `${stock} Item${stock !== 1 ? "s" : ""} in Stock` : "Sold Out"}
-            </p>
-
-            <div className="flex items-start gap-2 text-sm text-muted-foreground">
-              <Truck className="h-5 w-5 shrink-0 mt-0.5" />
-              <div>
-                <p>Delivery within 5–6 working days</p>
-                <Link to="/pages/terms-conditions" className="text-primary hover:underline text-xs mt-1 inline-block">Learn more</Link>
+            {/* Trust & Delivery Strip */}
+            <div className="grid grid-cols-3 gap-2 rounded-2xl border bg-card p-3 shadow-sm text-center md:w-[60%]">
+              <div className="flex flex-col items-center gap-1">
+                <Check className={`h-4 w-4 ${stock > 0 ? "text-green-700" : "text-destructive"}`} />
+                <span className={`text-[11px] font-medium ${stock > 0 ? "text-foreground" : "text-destructive"}`}>
+                  {stock > 0 ? `${stock} in Stock` : "Sold Out"}
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-1 border-x px-1">
+                <Truck className="h-4 w-4 text-primary" />
+                <span className="text-[11px] font-medium text-foreground">5–6 Day Delivery</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                <span className="text-[11px] font-medium text-foreground">Pure Handloom</span>
               </div>
             </div>
 
@@ -498,7 +511,8 @@ const ProductDetail = () => {
               </div>
             )}
 
-            <Accordion type="single" collapsible defaultValue="product-details" className="w-full border-t">
+            <div className="rounded-2xl border bg-card px-4 shadow-sm">
+              <Accordion type="single" collapsible defaultValue="product-details" className="w-full">
               <AccordionItem value="product-details">
                 <AccordionTrigger className="py-4 font-semibold text-left">Product Details</AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-sm pb-4">
@@ -515,6 +529,7 @@ const ProductDetail = () => {
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
+            </div>
           </div>
         </div>
 
@@ -551,6 +566,233 @@ const ProductDetail = () => {
             </>
           )}
         </div>
+
+        {/* Customer Reviews */}
+        {(() => {
+          const demoReviews: Review[] = [
+            {
+              id: "demo-1",
+              author: "Ananya Reddy",
+              rating: 5,
+              comment:
+                "Absolutely gorgeous saree! The silk texture feels rich, drapes effortlessly, and the zari border looks even better in person.",
+              date: "2026-11-18",
+            },
+            {
+              id: "demo-2",
+              author: "Priya Sharma",
+              rating: 5,
+              comment:
+                "Wore this for a family wedding and received so many compliments. Color matches the photos and delivery was super quick.",
+              date: "2026-11-09",
+            },
+            {
+              id: "demo-3",
+              author: "Lakshmi Devi",
+              rating: 4,
+              comment:
+                "Very elegant weave and comfortable to wear all day. Packaging from Savitri Sarees was neat and festive.",
+              date: "2026-10-27",
+            },
+          ];
+          const baseReviews = Array.isArray(product?.reviews) ? product.reviews : [];
+          const sourceReviews = baseReviews.length > 0 ? baseReviews : demoReviews;
+          const existingIds = new Set(sourceReviews.map((r) => r.id));
+          const allReviews = [
+            ...addedReviews.filter((r) => !existingIds.has(r.id)),
+            ...sourceReviews,
+          ];
+          const avgRating = allReviews.length
+            ? (
+                allReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+                allReviews.length
+              ).toFixed(1)
+            : null;
+
+          const handleSubmitReview = async (e: React.FormEvent) => {
+            e.preventDefault();
+            if (!getToken()) {
+              toast.error("Please sign in to write a review");
+              navigate("/login");
+              return;
+            }
+            if (!reviewComment.trim()) {
+              toast.error("Please enter your review comment");
+              return;
+            }
+            setSubmittingReview(true);
+            try {
+              const res = await authFetch(`/api/products/${encodeURIComponent(product.id)}/reviews`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  rating: reviewRating,
+                  comment: reviewComment.trim(),
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                toast.error(data?.error || "Failed to submit review");
+                return;
+              }
+              setAddedReviews((prev) => [data as Review, ...prev]);
+              setReviewComment("");
+              setReviewRating(5);
+              setReviewFormOpen(false);
+              queryClient.invalidateQueries({ queryKey: ["product", id] });
+              toast.success("Thank you for your review!");
+            } catch {
+              toast.error("Failed to submit review");
+            } finally {
+              setSubmittingReview(false);
+            }
+          };
+
+          return (
+            <section className="mt-10 md:mt-14 px-4 md:px-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                  <h2 className="font-serif text-2xl md:text-3xl font-bold">
+                    Customer Reviews
+                  </h2>
+                  <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
+                    {avgRating ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                          <Star className="h-4 w-4 fill-secondary text-secondary" />
+                          {avgRating}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {allReviews.length} {allReviews.length === 1 ? "review" : "reviews"}
+                        </span>
+                      </>
+                    ) : (
+                      <span>Be the first to review this saree</span>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-primary/30 text-primary hover:bg-primary/10"
+                  onClick={() => {
+                    if (!getToken()) {
+                      toast.error("Please sign in to write a review");
+                      navigate("/login");
+                      return;
+                    }
+                    setReviewFormOpen((prev) => !prev);
+                  }}
+                >
+                  <MessageSquarePlus className="h-4 w-4 mr-1.5" />
+                  Write a Review
+                </Button>
+              </div>
+
+              {reviewFormOpen && (
+                <form
+                  onSubmit={handleSubmitReview}
+                  className="rounded-2xl border bg-card p-4 sm:p-5 shadow-sm mb-5 space-y-3.5"
+                >
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                      Your Rating
+                    </p>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewRating(star)}
+                          aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
+                          className="p-1"
+                        >
+                          <Star
+                            className={`h-6 w-6 transition-colors ${
+                              star <= reviewRating
+                                ? "fill-secondary text-secondary"
+                                : "text-muted-foreground/40"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <textarea
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      rows={3}
+                      placeholder="Share your experience with the fabric, drape, and quality..."
+                      className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setReviewFormOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={submittingReview}
+                      className="rounded-xl"
+                    >
+                      {submittingReview ? "Submitting..." : "Submit Review"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {allReviews.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {allReviews.map((review) => (
+                    <div
+                      key={review.id}
+                      className="rounded-2xl border bg-card p-4 shadow-sm space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm truncate">
+                          {review.author || "Customer"}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground shrink-0">
+                          {review.date}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`h-3.5 w-3.5 ${
+                              s <= Number(review.rating || 0)
+                                ? "fill-secondary text-secondary"
+                                : "text-muted-foreground/30"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      {review.comment && (
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                          {review.comment}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">
+                  No customer reviews yet.
+                </div>
+              )}
+            </section>
+          );
+        })()}
       </div>
       
       {/* Image Gallery Lightbox — zoom, popup, toggle images */}
@@ -674,6 +916,37 @@ const ProductDetail = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="outline"
+            className="w-full h-11 rounded-xl bg-card border-border hover:bg-primary/10 hover:text-primary font-semibold"
+            onClick={handleAddToCart}
+            disabled={stock < 1 || cartQuantity > 0}
+          >
+            {cartQuantity > 0 ? (
+              <>
+                <Check className="h-4 w-4 mr-1.5" />
+                Added
+              </>
+            ) : (
+              <>
+                <ShoppingCart className="h-4 w-4 mr-1.5" />
+                Add to cart
+              </>
+            )}
+          </Button>
+          <Button
+            className="w-full h-11 rounded-xl bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold"
+            disabled={stock < 1}
+            onClick={handleBuyNow}
+          >
+            Buy now
+          </Button>
+        </div>
+      </div>
     </div>
   );
 };

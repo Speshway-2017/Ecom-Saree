@@ -9,7 +9,7 @@ import hero3 from "@/assets/hero-saree-3.jpg";
 const defaultSlides = [
   { image: hero1, title: "Timeless Elegance", subtitle: "Discover our exquisite collection of handcrafted silk sarees" },
   { image: hero2, title: "Premium Craftsmanship", subtitle: "Intricate designs with traditional artistry" },
-  { image: hero3, title: "Luxury Redefined", subtitle: "Experience the finest sarees for every occasion" },
+  { image: hero3, title: "Festive Heritage", subtitle: "Celebrate every occasion in timeless Indian weaves" },
 ];
 
 const SWIPE_THRESHOLD = 50;
@@ -149,8 +149,9 @@ const HeroCarousel = () => {
   }
 
   return (
+    <div className="px-3 pt-3 md:p-0">
     <div
-      className="relative w-full h-[50vh] min-h-[280px] max-h-[480px] md:h-[85vh] md:min-h-[500px] md:max-h-[90vh] overflow-hidden touch-pan-y select-none"
+      className="relative w-full h-[46vh] min-h-[270px] max-h-[420px] md:h-[85vh] md:min-h-[500px] md:max-h-[90vh] rounded-2xl md:rounded-none shadow-md md:shadow-none overflow-hidden touch-pan-y select-none"
       style={{ touchAction: "pan-y" }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -189,17 +190,17 @@ const HeroCarousel = () => {
         const buttonEnabled = hasPerSlide ? buttonEnabledArr[index] !== false : true;
 
         const title = hasPerSlide
-          ? (titles[index] ?? "")
-          : (settingsLoaded ? (heroSettings?.heroTitle || slide.title) : "");
+          ? (titles[index]?.trim() || slide.title)
+          : (settingsLoaded ? (heroSettings?.heroTitle?.trim() || slide.title) : "");
         const subtitle = hasPerSlide
-          ? (subtitles[index] ?? "")
-          : (settingsLoaded ? (heroSettings?.heroSubtitle || slide.subtitle) : "");
+          ? (subtitles[index]?.trim() || slide.subtitle)
+          : (settingsLoaded ? (heroSettings?.heroSubtitle?.trim() || slide.subtitle) : "");
         const buttonLabel = hasPerSlide
-          ? (buttonLabels[index] ?? "")
-          : (settingsLoaded ? (heroSettings?.heroButtonLabel || "") : "");
+          ? (buttonLabels[index]?.trim() || buttonLabels[0]?.trim() || heroSettings?.heroButtonLabel?.trim() || "Shop Now")
+          : (settingsLoaded ? (heroSettings?.heroButtonLabel?.trim() || "Shop Now") : "");
         const rawButtonLink = hasPerSlide
-          ? (buttonLinks[index] ?? "")
-          : (settingsLoaded ? (heroSettings?.heroButtonLink || "/products") : "/products");
+          ? (buttonLinks[index]?.trim() || buttonLinks[0]?.trim() || heroSettings?.heroButtonLink?.trim() || "/products")
+          : (settingsLoaded ? (heroSettings?.heroButtonLink?.trim() || "/products") : "/products");
 
         const buttonLink = rawButtonLink && !/^https?:\/\//.test(rawButtonLink)
           ? (rawButtonLink.startsWith("/") ? rawButtonLink : `/${rawButtonLink}`)
@@ -215,28 +216,28 @@ const HeroCarousel = () => {
             <img
               src={slide.image}
               alt={title}
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-cover object-top md:object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent md:bg-gradient-to-r md:from-black/60 md:to-transparent pointer-events-none" />
             {(headingEnabled && title) || (subtitleEnabled && subtitle) || (buttonEnabled && buttonLabel) ? (
-              <div className="absolute inset-0 flex items-center pointer-events-none z-10">
+              <div className="absolute inset-0 flex items-end pb-10 md:items-center md:pb-0 pointer-events-none z-10">
                 <div className="container px-4 pointer-events-none">
-                  <div className="max-w-2xl space-y-4 text-white pointer-events-none">
+                  <div className="max-w-2xl space-y-2 md:space-y-4 text-white pointer-events-none">
                     {headingEnabled && title && (
-                      <h1 className="font-serif text-5xl md:text-6xl font-bold leading-tight pointer-events-none">
+                      <h1 className="font-serif text-3xl sm:text-4xl md:text-6xl font-bold leading-tight pointer-events-none">
                         {title}
                       </h1>
                     )}
                     {subtitleEnabled && subtitle && (
-                      <p className="text-xl md:text-2xl text-white/90 pointer-events-none">
+                      <p className="text-sm sm:text-base md:text-2xl text-white/90 line-clamp-2 pointer-events-none">
                         {subtitle}
                       </p>
                     )}
                     {buttonEnabled && buttonLabel && (
-                      <div className="pointer-events-auto relative z-20">
+                      <div className="pointer-events-auto relative z-20 pt-1">
                         <Button 
                           size="lg" 
-                          className="mt-4 bg-primary hover:bg-primary/90 relative z-30"
+                          className="h-9 px-5 text-xs sm:text-sm md:h-11 md:px-8 md:text-base rounded-full md:rounded-md bg-primary hover:bg-primary/90 shadow-md relative z-30"
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -272,17 +273,18 @@ const HeroCarousel = () => {
         );
       })}
 
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
+      <div className="absolute bottom-3 md:bottom-6 left-1/2 -translate-x-1/2 flex gap-2 z-20">
         {slides.map((_, index) => (
           <button
             key={index}
-            className={`h-2 rounded-full transition-all ${
-              index === current ? "w-8 bg-white" : "w-2 bg-white/50"
+            className={`h-1.5 md:h-2 rounded-full transition-all ${
+              index === current ? "w-6 md:w-8 bg-white" : "w-1.5 md:w-2 bg-white/50"
             }`}
             onClick={() => setCurrent(index)}
           />
         ))}
       </div>
+    </div>
     </div>
   );
 };
