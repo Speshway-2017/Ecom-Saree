@@ -1,20 +1,33 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/category_tile.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/store_provider.dart';
 import '../../services/catalog_service.dart';
+import '../../services/store_service.dart';
+import '../../widgets/product_card.dart';
+import '../cart/cart_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../orders/orders_screen.dart';
+import '../product/product_detail_screen.dart';
+import '../products/products_screen.dart';
+import '../profile/profile_screen.dart';
+import '../wishlist/wishlist_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final AuthProvider authProvider;
   final CatalogService catalogService;
+  final StoreProvider? storeProvider;
 
   const HomeScreen({
     super.key,
     required this.authProvider,
     required this.catalogService,
+    this.storeProvider,
   });
 
   @override
@@ -22,513 +35,674 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  HomeFeed? _feed;
-  bool _loading = true;
-  String? _error;
-  String _selectedCategory = 'All';
-  String _searchQuery = '';
+  late final StoreProvider _storeProvider =
+      widget.storeProvider ??
+      StoreProvider(
+        storeService: StoreService(ApiClient()),
+        authProvider: widget.authProvider,
+      );
+
+  late Future<HomeFeed> _feedFuture;
+  int _tabIndex = 2; // 0: Products, 1: Wishlist, 2: Home, 3: Orders, 4: Profile
+  String? _selectedProductsCategory;
+
+  final PageController _heroController = PageController();
+  final ScrollController _categoryScrollController = ScrollController();
+  int _heroPage = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadFeed();
-  }
-
-  Future<void> _loadFeed() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final feed = await widget.catalogService.fetchHomeFeed();
-      if (!mounted) return;
-      setState(() {
-        _feed = feed;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _handleAuthAction() async {
-    if (widget.authProvider.isAuthenticated) {
-      await widget.authProvider.logout();
-      if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
-    } else {
-      Navigator.of(context).pushNamed('/login');
-    }
-  }
-
-  List<Product> _filteredProducts(List<Product> products) {
-    return products.where((p) {
-      final matchesCategory = _selectedCategory == 'All' ||
-          p.category.toLowerCase() == _selectedCategory.toLowerCase();
-      final query = _searchQuery.trim().toLowerCase();
-      final matchesSearch = query.isEmpty ||
-          p.name.toLowerCase().contains(query) ||
-          p.category.toLowerCase().contains(query);
-      return matchesCategory && matchesSearch;
-    }).toList();
+    _feedFuture = widget.catalogService.fetchHomeFeed();
+    _storeProvider.init();
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _heroController.dispose();
+    _categoryScrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final next = widget.catalogService.fetchHomeFeed();
+    setState(() {
+      _feedFuture = next;
+    });
+    await Future.wait([next, _storeProvider.syncWithServer()]);
+  }
+
+  void _openCart() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CartScreen(
+          storeProvider: _storeProvider,
+          authProvider: widget.authProvider,
+          onOrderSuccess: () => setState(() => _tabIndex = 3),
+        ),
+      ),
+    );
+  }
+
+  void _openCategory(String category) {
+    setState(() {
+      _selectedProductsCategory = category;
+      _tabIndex = 0;
+    });
+  }
+
+  void _showNotificationsSheet() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          storeProvider: _storeProvider,
+          onOpenOrders: () => setState(() => _tabIndex = 3),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.authProvider,
-      builder: (context, _) {
-        final user = widget.authProvider.user;
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Savitri Saree Mandir'),
-            actions: [
-              IconButton(
-                tooltip: user != null ? 'Sign Out' : 'Sign In',
-                icon: Icon(
-                  user != null ? Icons.logout_rounded : Icons.login_rounded,
-                  color: AppTheme.primary,
-                ),
-                onPressed: _handleAuthAction,
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.border),
               ),
-            ],
+              clipBehavior: Clip.antiAlias,
+              child: Transform.scale(
+                scale: 1.12,
+                child: Image.asset(
+                  'assets/images/savitri-logo.jpg',
+                  width: 34,
+                  height: 34,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'Savitri Sarees',
+              style: TextStyle(
+                color: AppTheme.primary,
+                fontWeight: FontWeight.bold,
+                fontSize: 19,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(
+              Icons.notifications_none,
+              color: AppTheme.textDark,
+            ),
+            onPressed: _showNotificationsSheet,
           ),
-          body: RefreshIndicator(
-            color: AppTheme.primary,
-            onRefresh: _loadFeed,
-            child: _buildBody(user?.displayName),
-          ),
-        );
-      },
+        ],
+      ),
+      body: FutureBuilder<HomeFeed>(
+        future: _feedFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppTheme.primary),
+            );
+          }
+
+          if (snapshot.hasError && !snapshot.hasData) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.wifi_off,
+                      size: 48,
+                      color: AppTheme.muted,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppTheme.muted),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _refresh,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final feed = snapshot.data ??
+              const HomeFeed(
+                banners: [],
+                categoryTiles: [],
+                bestsellers: [],
+                featured: [],
+                products: [],
+              );
+
+          switch (_tabIndex) {
+            case 0:
+              return ProductsScreen(
+                products: feed.products,
+                categories: feed.categories,
+                initialCategory: _selectedProductsCategory,
+                storeProvider: _storeProvider,
+                authProvider: widget.authProvider,
+                onRefresh: _refresh,
+              );
+            case 1:
+              return WishlistScreen(
+                allProducts: feed.products,
+                storeProvider: _storeProvider,
+                authProvider: widget.authProvider,
+                onExplore: () => setState(() => _tabIndex = 0),
+              );
+            case 3:
+              return OrdersScreen(
+                storeProvider: _storeProvider,
+                authProvider: widget.authProvider,
+                onBackToHome: () => setState(() => _tabIndex = 2),
+              );
+            case 4:
+              return ProfileScreen(
+                authProvider: widget.authProvider,
+                storeProvider: _storeProvider,
+                onOpenOrders: () => setState(() => _tabIndex = 3),
+                onOpenWishlist: () => setState(() => _tabIndex = 1),
+              );
+            case 2:
+            default:
+              return _buildHomeTab(feed);
+          }
+        },
+      ),
+      floatingActionButton: ListenableBuilder(
+        listenable: _storeProvider,
+        builder: (context, _) {
+          final count = _storeProvider.cartCount;
+          return FloatingActionButton(
+            onPressed: _openCart,
+            backgroundColor: AppTheme.primary,
+            foregroundColor: Colors.white,
+            elevation: 4,
+            shape: const CircleBorder(),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.shopping_cart_outlined),
+                if (count > 0)
+                  Positioned(
+                    right: -8,
+                    top: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.secondary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        count > 99 ? '99+' : '$count',
+                        style: const TextStyle(
+                          color: AppTheme.textDark,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
-  Widget _buildBody(String? displayName) {
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.primary),
-      );
-    }
-
-    if (_error != null) {
-      return ListView(
-        padding: const EdgeInsets.all(24),
+  Widget _buildHomeTab(HomeFeed feed) {
+    return RefreshIndicator(
+      color: AppTheme.primary,
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
         children: [
-          const SizedBox(height: 60),
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 64,
-            color: AppTheme.textMuted,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Could not connect to server',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+          if (feed.heroSlides.isNotEmpty) _buildHeroCarousel(feed.heroSlides),
+          if (feed.categoryTiles.isNotEmpty)
+            _buildCategorySection(feed.categoryTiles),
+          if (feed.bestsellers.isNotEmpty)
+            _buildProductGridSection('Bestsellers', feed.bestsellers),
+          if (feed.featured.isNotEmpty)
+            _buildProductGridSection('Featured Collection', feed.featured),
+          if (feed.products.isNotEmpty)
+            _buildProductGridSection(
+              'All Sarees',
+              feed.products.take(6).toList(),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.textMuted),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _loadFeed,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Retry'),
-          ),
+          if (feed.heroSlides.isEmpty &&
+              feed.categoryTiles.isEmpty &&
+              feed.products.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: Text(
+                  'No sarees available right now.',
+                  style: TextStyle(color: AppTheme.muted),
+                ),
+              ),
+            ),
         ],
-      );
-    }
+      ),
+    );
+  }
 
-    final feed = _feed!;
-    final filtered = _filteredProducts(feed.products);
-
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeroCarousel(List<HeroSlide> slides) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 220,
+          child: Stack(
             children: [
-              Text(
-                displayName != null
-                    ? 'Namaste, $displayName'
-                    : 'Namaste, Guest',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primary,
+              PageView.builder(
+                controller: _heroController,
+                itemCount: slides.length,
+                onPageChanged: (idx) => setState(() => _heroPage = idx),
+                itemBuilder: (_, idx) {
+                  final slide = slides[idx];
+                  final url = ApiConfig.resolveMediaUrl(slide.image);
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        errorBuilder: (_, _, _) => Container(
+                          color: AppTheme.primary.withValues(alpha: 0.15),
+                          child: const Icon(
+                            Icons.image_outlined,
+                            color: AppTheme.primary,
+                            size: 40,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.72),
+                              Colors.black.withValues(alpha: 0.28),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 26,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              slide.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              slide.subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: () => setState(() => _tabIndex = 0),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 34),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 6,
+                                ),
+                                shape: const StadiumBorder(),
+                                textStyle: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              child: Text(slide.buttonLabel),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              if (slides.length > 1)
+                Positioned(
+                  bottom: 10,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(slides.length, (i) {
+                      final active = i == _heroPage;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: active ? 20 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: active
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Discover handwoven silk & festive sarees',
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _searchController,
-                onChanged: (v) => setState(() => _searchQuery = v),
-                decoration: InputDecoration(
-                  hintText: 'Search Kanchipuram, Banarasi, Silk...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                ),
-              ),
             ],
           ),
         ),
-        if (feed.banners.isNotEmpty) _BannerCarousel(banners: feed.banners),
-        if (feed.categoryTiles.isNotEmpty) ...[
-          const _SectionHeader(title: 'Shop by Category'),
-          _CategoryStrip(
-            tiles: feed.categoryTiles,
-            selectedCategory: _selectedCategory,
-            onSelect: (category) {
-              setState(() {
-                _selectedCategory =
-                    _selectedCategory == category ? 'All' : category;
-              });
-            },
+      ),
+    );
+  }
+
+  Widget _buildCategorySection(List<CategoryTile> tiles) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Column(
+        children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Shop by Category',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 165,
+            child: ListView.separated(
+              controller: _categoryScrollController,
+              scrollDirection: Axis.horizontal,
+              itemCount: tiles.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, idx) {
+                final tile = tiles[idx];
+                final url = ApiConfig.resolveMediaUrl(tile.image);
+                return GestureDetector(
+                  onTap: () => _openCategory(tile.category),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: 128,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Container(
+                            color: const Color(0xFFF3ECE4),
+                            child: url.isEmpty
+                                ? const Icon(
+                                    Icons.category_outlined,
+                                    color: AppTheme.primary,
+                                  )
+                                : Image.network(
+                                    url,
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.topCenter,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.category_outlined,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                          ),
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.72),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 10,
+                            right: 10,
+                            bottom: 10,
+                            child: Text(
+                              tile.category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
-        if (feed.bestsellers.isNotEmpty && _searchQuery.isEmpty) ...[
-          const _SectionHeader(title: 'Bestsellers'),
-          _HorizontalProductList(products: feed.bestsellers),
-        ],
-        if (feed.featured.isNotEmpty && _searchQuery.isEmpty) ...[
-          const _SectionHeader(title: 'Featured Collection'),
-          _HorizontalProductList(products: feed.featured),
-        ],
-        _SectionHeader(
-          title: _selectedCategory == 'All'
-              ? 'All Sarees (${filtered.length})'
-              : '$_selectedCategory (${filtered.length})',
-          trailing: _selectedCategory != 'All'
-              ? TextButton(
-                  onPressed: () => setState(() => _selectedCategory = 'All'),
-                  child: const Text('Clear'),
-                )
-              : null,
-        ),
-        if (filtered.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Text(
-              'No sarees match your current filter.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textMuted),
-            ),
-          )
-        else
+      ),
+    );
+  }
+
+  Widget _buildProductGridSection(String title, List<Product> products) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _selectedProductsCategory = 'All';
+                  _tabIndex = 0;
+                }),
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.68,
+              childAspectRatio: 0.62,
             ),
-            itemCount: filtered.length,
-            itemBuilder: (context, index) =>
-                _ProductCard(product: filtered[index]),
+            itemCount: products.length,
+            itemBuilder: (_, idx) {
+              final product = products[idx];
+              return ListenableBuilder(
+                listenable: _storeProvider,
+                builder: (context, _) => ProductCardWidget(
+                  product: product,
+                  storeProvider: _storeProvider,
+                  authProvider: widget.authProvider,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ProductDetailScreen(
+                        product: product,
+                        storeProvider: _storeProvider,
+                        authProvider: widget.authProvider,
+                        relatedProducts: products,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-      ],
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final Widget? trailing;
-
-  const _SectionHeader({required this.title, this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          ?trailing,
         ],
       ),
     );
   }
-}
 
-class _BannerCarousel extends StatefulWidget {
-  final List<String> banners;
-
-  const _BannerCarousel({required this.banners});
-
-  @override
-  State<_BannerCarousel> createState() => _BannerCarouselState();
-}
-
-class _BannerCarouselState extends State<_BannerCarousel> {
-  late final PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(viewportFraction: 0.92);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 170,
-      child: PageView.builder(
-        controller: _pageController,
-        itemCount: widget.banners.length,
-        itemBuilder: (context, index) {
-          final url = ApiConfig.resolveMediaUrl(widget.banners[index]);
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: AppTheme.primary.withValues(alpha: 0.1),
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.image_not_supported_outlined,
-                    color: AppTheme.primary,
-                    size: 36,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+  Widget _buildBottomNav() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        border: const Border(top: BorderSide(color: AppTheme.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _CategoryStrip extends StatelessWidget {
-  final List<CategoryTile> tiles;
-  final String selectedCategory;
-  final ValueChanged<String> onSelect;
-
-  const _CategoryStrip({
-    required this.tiles,
-    required this.selectedCategory,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 108,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: tiles.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final tile = tiles[index];
-          final selected =
-              selectedCategory.toLowerCase() == tile.category.toLowerCase();
-          return GestureDetector(
-            onTap: () => onSelect(tile.category),
-            child: SizedBox(
-              width: 82,
-              child: Column(
-                children: [
-                  Container(
-                    width: 66,
-                    height: 66,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected ? AppTheme.primary : AppTheme.secondary,
-                        width: selected ? 2.5 : 1.5,
-                      ),
-                    ),
-                    child: ClipOval(
-                      child: Image.network(
-                        ApiConfig.resolveMediaUrl(tile.image),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(
-                          Icons.checkroom_outlined,
-                          color: AppTheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tile.category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                      color:
-                          selected ? AppTheme.primary : AppTheme.textPrimary,
-                    ),
-                  ),
-                ],
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              _navItem(0, Icons.shopping_bag_outlined, 'Products'),
+              _navItem(1, Icons.favorite_border, 'Wishlist'),
+              _homeNavItem(),
+              _navItem(3, Icons.inventory_2_outlined, 'Orders'),
+              _navItem(
+                4,
+                Icons.person_outline,
+                widget.authProvider.isAuthenticated ? 'Profile' : 'Login',
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _HorizontalProductList extends StatelessWidget {
-  final List<Product> products;
-
-  const _HorizontalProductList({required this.products});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 240,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: products.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) => SizedBox(
-          width: 164,
-          child: _ProductCard(product: products[index]),
+            ],
+          ),
         ),
       ),
     );
   }
-}
 
-class _ProductCard extends StatelessWidget {
-  final Product product;
-
-  const _ProductCard({required this.product});
-
-  @override
-  Widget build(BuildContext context) {
-    final imageUrl = ApiConfig.resolveMediaUrl(product.primaryImage);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: imageUrl.isNotEmpty
-                ? Image.network(
-                    imageUrl,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _placeholder(),
-                  )
-                : _placeholder(),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(
-                      '₹${product.price}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                    if (product.cutoffPrice != null &&
-                        product.cutoffPrice! > product.price) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '₹${product.cutoffPrice}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textMuted,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+  Widget _navItem(int index, IconData icon, String label) {
+    final active = _tabIndex == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tabIndex = index),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 21,
+              color: active ? AppTheme.primary : AppTheme.muted,
             ),
-          ),
-        ],
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: active ? AppTheme.primary : AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _placeholder() {
-    return Container(
-      width: double.infinity,
-      color: AppTheme.primary.withValues(alpha: 0.06),
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.checkroom_outlined,
-        size: 36,
-        color: AppTheme.primary,
+  Widget _homeNavItem() {
+    final active = _tabIndex == 2;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tabIndex = 2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: active
+                    ? AppTheme.primary
+                    : AppTheme.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.home_outlined,
+                size: 18,
+                color: active ? Colors.white : AppTheme.primary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Home',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: active ? AppTheme.primary : AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

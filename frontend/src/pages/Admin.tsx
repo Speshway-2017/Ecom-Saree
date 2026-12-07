@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import ProductCard from "@/components/ProductCard";
@@ -54,10 +54,27 @@ const getProductCroppedImg = async (imageSrc: string, pixelCrop: Area): Promise<
 
 const Admin = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const [role, setRole] = useState<string | null>(getRole());
   const [isChecking, setIsChecking] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const sectionParam = searchParams.get("section");
+  const adminSection: "overview" | "add-product" | "categories" | "customers" | "inventory" | "reports" =
+    sectionParam === "add-product" ||
+    sectionParam === "categories" ||
+    sectionParam === "customers" ||
+    sectionParam === "inventory" ||
+    sectionParam === "reports"
+      ? sectionParam
+      : "overview";
+  const setAdminSection = (next: "overview" | "add-product" | "categories" | "customers" | "inventory" | "reports") => {
+    if (next === "overview") setSearchParams({});
+    else setSearchParams({ section: next });
+  };
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -104,48 +121,73 @@ const Admin = () => {
     checkAuth();
   }, [navigate]);
 
-  // Check authorization
+  // Check authorization (early returns deferred until after all hooks)
   const currentRole = getRole();
   const hasToken = getToken();
   const isAdmin = currentRole === "admin" || isAuthorized;
-  
-  // Show loading while checking (only if we don't have admin role)
-  if (isChecking && !isAdmin) {
-    return (
-      <div className="container px-4 py-16 text-center">
-        <p>Verifying admin access...</p>
-      </div>
-    );
-  }
-  
-  if (!hasToken) {
-    return (
-      <div className="container px-4 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold">Not Authenticated</h1>
-        <p>Please log in to access the admin panel.</p>
-        <Button onClick={() => navigate("/login")}>Go to Login</Button>
-      </div>
-    );
-  }
-  
-  if (!isAdmin) {
-    return (
-      <div className="container px-4 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold">Access Denied</h1>
-        <p>You need admin privileges to access this page.</p>
-        <p className="text-sm text-muted-foreground">Current role: {currentRole || "none"}</p>
-        <Button onClick={() => navigate("/account")}>Go to Account</Button>
-      </div>
-    );
-  }
-  
-  // If we get here, user is authorized - render admin panel
 
   const { data: products = [] } = useQuery<Product[]>({
     queryKey: ["admin-products"],
     queryFn: async () => {
       const res = await authFetch("/api/products");
       return res.json();
+    },
+    enabled: isAdmin,
+  });
+
+  const { data: adminOrders = [] } = useQuery<Array<{
+    id: string;
+    total?: number;
+    status?: string;
+    createdAt?: number;
+    shipping?: { first?: string; last?: string; email?: string };
+    items?: Array<{ id?: string; productId?: string; name?: string; price?: number; quantity?: number }>;
+  }>>({
+    queryKey: ["admin-overview-orders"],
+    queryFn: async () => {
+      const res = await authFetch("/api/admin/orders");
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
+    enabled: isAdmin,
+  });
+
+  const { data: adminCustomers = [] } = useQuery<Array<{
+    email: string;
+    name?: string | null;
+    phone?: string | null;
+    city?: string | null;
+    state?: string | null;
+    createdAt?: number | null;
+  }>>({
+    queryKey: ["admin-customers"],
+    queryFn: async () => {
+      const res = await authFetch("/api/auth/admin/customers");
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
+    enabled: isAdmin,
+  });
+
+  const updateStockMutation = useMutation({
+    mutationFn: async ({ id, stock }: { id: string; stock: number }) => {
+      const res = await authFetch(`/api/products/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stock }),
+      });
+      if (!res.ok) throw new Error("Failed to update stock");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      toast.success("Inventory stock updated");
+    },
+    onError: () => {
+      toast.error("Failed to update inventory stock");
     },
   });
 
@@ -441,16 +483,255 @@ const Admin = () => {
     );
   }
 
+  if (isChecking && !isAdmin) {
+    return (
+      <div className="container px-4 py-16 text-center">
+        <p>Verifying admin access...</p>
+      </div>
+    );
+  }
+
+  if (!hasToken) {
+    return (
+      <div className="container px-4 py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold">Not Authenticated</h1>
+        <p>Please log in to access the admin panel.</p>
+        <Button onClick={() => navigate("/login")}>Go to Login</Button>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="container px-4 py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold">Access Denied</h1>
+        <p>You need admin privileges to access this page.</p>
+        <p className="text-sm text-muted-foreground">Current role: {currentRole || "none"}</p>
+        <Button onClick={() => navigate("/account")}>Go to Account</Button>
+      </div>
+    );
+  }
+
+  const totalProducts = products.length;
+  const inStockCount = products.filter((p) => Number(p.stock || 0) > 0).length;
+  const lowStockProducts = products.filter((p) => Number(p.stock || 0) <= 5);
+  const lowStockCount = lowStockProducts.length;
+  const totalRevenue = adminOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  const recentOrders = [...adminOrders]
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    .slice(0, 5);
+
   return (
-    <div className="container max-w-[1400px] px-4 md:px-8 py-6 overflow-x-hidden">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
-        <h1 className="font-serif text-2xl md:text-3xl font-bold shrink-0">Admin Dashboard</h1>
+    <div className="px-4 md:px-8 py-6 md:py-8 max-w-[1440px] mx-auto overflow-x-hidden space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary mb-1">
+            Savitri Admin Portal
+          </p>
+          <h1 className="font-serif text-2xl md:text-3xl font-bold tracking-tight">
+            {adminSection === "categories"
+              ? "Categories Management"
+              : adminSection === "customers"
+                ? "Customer Management"
+                : adminSection === "inventory"
+                  ? "Inventory Management"
+                  : adminSection === "reports"
+                    ? "Sales & Revenue Reports"
+                    : adminSection === "add-product"
+                      ? "Add New Saree"
+                      : "Dashboard Overview"}
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+            Store performance, catalog, customers, inventory, and revenue analytics.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant={adminSection === "overview" ? "default" : "outline"}
+            size="sm"
+            className="rounded-lg"
+            onClick={() => setAdminSection("overview")}
+          >
+            Overview
+          </Button>
+          <Button
+            variant={adminSection === "add-product" ? "default" : "outline"}
+            size="sm"
+            className="rounded-lg gap-1.5"
+            onClick={() => setAdminSection("add-product")}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Saree
+          </Button>
+          <Button
+            variant={adminSection === "categories" ? "default" : "outline"}
+            size="sm"
+            className="rounded-lg"
+            onClick={() => setAdminSection("categories")}
+          >
+            Categories
+          </Button>
+          <Button
+            variant={adminSection === "inventory" ? "default" : "outline"}
+            size="sm"
+            className="rounded-lg"
+            onClick={() => setAdminSection("inventory")}
+          >
+            Inventory
+          </Button>
+          <Button
+            variant={adminSection === "reports" ? "default" : "outline"}
+            size="sm"
+            className="rounded-lg"
+            onClick={() => setAdminSection("reports")}
+          >
+            Reports
+          </Button>
+        </div>
       </div>
 
-      <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,440px)] gap-4 md:gap-8 items-start">
-        <div className="bg-card rounded-lg p-4 md:p-5 space-y-2 min-w-0 overflow-hidden">
-          <h2 className="font-serif text-xl font-bold">Add Product</h2>
-          <div className="min-w-0 w-full overflow-hidden">
+      {adminSection === "overview" && (
+        <>
+          {/* KPI Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Revenue</p>
+              <p className="font-serif text-2xl md:text-3xl font-bold text-primary mt-1.5">
+                ₹{totalRevenue.toLocaleString()}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Across {adminOrders.length} orders</p>
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Orders</p>
+              <p className="font-serif text-2xl md:text-3xl font-bold text-foreground mt-1.5">{adminOrders.length}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {adminOrders.filter((o) => (o.status || "ordered") === "ordered").length} awaiting dispatch
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Sarees</p>
+              <p className="font-serif text-2xl md:text-3xl font-bold text-green-700 mt-1.5">{totalProducts}</p>
+              <p className="text-xs text-muted-foreground mt-1">{inStockCount} in stock • {topCategories.length} categories</p>
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Low Stock Alerts</p>
+              <p className="font-serif text-2xl md:text-3xl font-bold text-secondary mt-1.5">{lowStockCount}</p>
+              <p className="text-xs text-muted-foreground mt-1">Items with ≤ 5 units left</p>
+            </div>
+          </div>
+
+          {/* Overview Panels */}
+          <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-6 items-start">
+            {/* Recent Orders */}
+            <div className="rounded-2xl border border-border/80 bg-card p-5 md:p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-border/70 pb-3">
+                <div>
+                  <h2 className="font-serif text-xl font-bold">Recent Orders</h2>
+                  <p className="text-xs text-muted-foreground">Latest customer purchases</p>
+                </div>
+                <Button variant="outline" size="sm" className="rounded-lg" onClick={() => navigate("/admin/orders")}>
+                  View All
+                </Button>
+              </div>
+              {recentOrders.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">No orders placed yet.</p>
+              ) : (
+                <div className="divide-y divide-border/70">
+                  {recentOrders.map((order) => {
+                    const customerName = [order.shipping?.first, order.shipping?.last].filter(Boolean).join(" ").trim() || order.shipping?.email || "Customer";
+                    const itemCount = Array.isArray(order.items) ? order.items.reduce((s, it) => s + Number(it.quantity || 1), 0) : 0;
+                    return (
+                      <div key={order.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate capitalize">{customerName}</p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            #{order.id} • {itemCount} {itemCount === 1 ? "item" : "items"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <Badge variant="secondary" className="capitalize text-[11px]">
+                            {(order.status || "ordered").replace(/_/g, " ")}
+                          </Badge>
+                          <span className="text-sm font-bold text-foreground tabular-nums">
+                            ₹{Number(order.total || 0).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Low Stock & Quick Actions */}
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-border/80 bg-card p-5 md:p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-border/70 pb-3">
+                  <div>
+                    <h2 className="font-serif text-xl font-bold">Low Stock Alerts</h2>
+                    <p className="text-xs text-muted-foreground">Sarees running low on inventory</p>
+                  </div>
+                  <Button variant="outline" size="sm" className="rounded-lg" onClick={() => navigate("/admin/products")}>
+                    Manage
+                  </Button>
+                </div>
+                {lowStockProducts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">All sarees are well stocked.</p>
+                ) : (
+                  <div className="divide-y divide-border/70">
+                    {lowStockProducts.slice(0, 5).map((p) => (
+                      <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={p.images?.[0] || "/placeholder.svg"}
+                            alt={p.name}
+                            className="h-9 w-9 rounded-lg object-cover object-top border shrink-0"
+                          />
+                          <p className="text-sm font-medium truncate capitalize">{p.name}</p>
+                        </div>
+                        <Badge variant={Number(p.stock || 0) === 0 ? "destructive" : "secondary"} className="shrink-0">
+                          {Number(p.stock || 0) === 0 ? "Out of stock" : `${p.stock} left`}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-border/80 bg-card p-5 md:p-6 shadow-sm space-y-3">
+                <h2 className="font-serif text-lg font-bold">Quick Actions</h2>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Button variant="outline" className="justify-start rounded-xl" onClick={() => setAdminSection("add-product")}>
+                    <Plus className="h-4 w-4 mr-2 text-secondary" />
+                    Add Saree
+                  </Button>
+                  <Button variant="outline" className="justify-start rounded-xl" onClick={() => setAdminSection("categories")}>
+                    Categories
+                  </Button>
+                  <Button variant="outline" className="justify-start rounded-xl" onClick={() => navigate("/admin/lander-assets")}>
+                    Lander Assets
+                  </Button>
+                  <Button variant="outline" className="justify-start rounded-xl" onClick={() => navigate("/admin/settings")}>
+                    Store Settings
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {adminSection === "add-product" && (
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_390px] gap-6 items-start">
+        <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-5 md:p-7 space-y-5 min-w-0 overflow-hidden">
+          <div className="border-b border-border/70 pb-4">
+            <h2 className="font-serif text-xl md:text-2xl font-bold">Add New Saree</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Fill in the product details, pricing, and portrait images below.
+            </p>
+          </div>
+          <div className="min-w-0 w-full overflow-hidden space-y-1.5">
             <Label>Name <span className="text-destructive">*</span></Label>
             <div className="relative w-full min-w-0 overflow-hidden">
               <Input
@@ -466,7 +747,7 @@ const Admin = () => {
             </div>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <div>
               <Label>Price <span className="text-destructive">*</span></Label>
               <div className="relative">
@@ -573,7 +854,7 @@ const Admin = () => {
                     const el = document.getElementById("main-image-picker") as HTMLInputElement | null;
                     el?.click();
                   }}
-                  className="relative w-full aspect-[33/42] rounded-md overflow-hidden border-2 bg-background flex flex-col items-center justify-center hover:border-primary transition-colors"
+                  className="relative w-full aspect-[33/42] rounded-xl overflow-hidden border-2 border-dashed border-border bg-background/60 flex flex-col items-center justify-center hover:border-secondary hover:bg-muted/30 transition-colors"
                 >
                   {thumbnailFile ? (
                     <>
@@ -630,7 +911,7 @@ const Admin = () => {
                         const el = document.getElementById(`additional-image-picker-${i}`) as HTMLInputElement | null;
                         el?.click();
                       }}
-                      className="relative w-full aspect-[33/42] rounded-md overflow-hidden border-2 bg-background flex flex-col items-center justify-center hover:border-primary transition-colors"
+                      className="relative w-full aspect-[33/42] rounded-xl overflow-hidden border-2 border-dashed border-border bg-background/60 flex flex-col items-center justify-center hover:border-secondary hover:bg-muted/30 transition-colors"
                     >
                       {imageFile ? (
                         <>
@@ -850,15 +1131,19 @@ const Admin = () => {
         if (el) el.value = "";
       });
             }}
+            className="w-full h-11 rounded-xl font-semibold text-sm"
           >
-            Create
+            Create Product
           </Button>
         </div>
 
-        <div className="bg-card rounded-lg p-4 md:p-5 space-y-2 w-full shrink-0">
-          <h2 className="font-serif text-xl font-bold">Product Preview</h2>
-          {form.name ? (
-            <div className="space-y-2">
+        <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-5 md:p-6 space-y-4 w-full shrink-0 lg:sticky lg:top-20">
+          <div className="border-b border-border/70 pb-3">
+            <h2 className="font-serif text-xl font-bold">Live Product Preview</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">How this saree appears to shoppers</p>
+          </div>
+          {form.name || thumbnailFile || files.some(Boolean) ? (
+            <div className="space-y-3">
               {(() => {
                 const sources = [
                   thumbnailFile ? URL.createObjectURL(thumbnailFile) : (form.images.trim() || ""),
@@ -867,8 +1152,8 @@ const Admin = () => {
                 const current = sources[selectedPreviewIndex] ?? sources[0] ?? "/placeholder.svg";
                 return (
                   <>
-                    <div className="relative overflow-hidden rounded-lg bg-background aspect-[33/42] w-full max-w-[360px] mb-2 border border-border">
-                      <img src={current} alt={form.name} className="h-full w-full object-cover" />
+                    <div className="relative overflow-hidden rounded-xl bg-background aspect-[33/42] w-full max-w-[340px] mx-auto border border-border shadow-sm">
+                      <img src={current} alt={form.name || "Preview"} className="h-full w-full object-cover object-top" />
                       {form.discount && (
                         <Badge className="absolute top-3 left-3 bg-primary text-primary-foreground">
                           {form.discount}% OFF
@@ -876,13 +1161,14 @@ const Admin = () => {
                       )}
                     </div>
                     {sources.length > 1 && (
-                      <div className="flex gap-2 overflow-x-auto pb-1">
+                      <div className="flex gap-2 overflow-x-auto pb-1 justify-center">
                         {sources.map((src, index) => (
                           <button
                             key={index}
+                            type="button"
                             onClick={() => setSelectedPreviewIndex(index)}
-                            className={`flex-shrink-0 aspect-[33/42] h-12 rounded-md overflow-hidden border-2 ${
-                              selectedPreviewIndex === index ? "border-primary" : "border-transparent"
+                            className={`flex-shrink-0 aspect-[33/42] h-12 rounded-lg overflow-hidden border-2 ${
+                              selectedPreviewIndex === index ? "border-secondary" : "border-transparent"
                             }`}
                           >
                             <img src={src} alt={`preview ${index + 1}`} className="w-full h-full object-cover" />
@@ -893,36 +1179,320 @@ const Admin = () => {
                   </>
                 );
               })()}
-              <h3 className="font-serif text-lg font-medium">{form.name}</h3>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-semibold">₹{form.price}</span>
+              <div className="space-y-1.5 pt-1">
+                {form.category && (
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-secondary">
+                    {selectedSub ? `${form.category} • ${selectedSub}` : form.category}
+                  </p>
+                )}
+                <h3 className="font-serif text-lg font-bold capitalize">
+                  {form.name || "Untitled Saree"}
+                </h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-lg font-bold text-primary">
+                    ₹{form.price ? Number(form.price).toLocaleString() : "0"}
+                  </span>
+                  {form.originalPrice && (
+                    <span className="text-sm text-muted-foreground line-through">
+                      ₹{Number(form.originalPrice).toLocaleString()}
+                    </span>
+                  )}
+                  {form.saveAmount && (
+                    <Badge variant="secondary" className="text-xs">
+                      Save ₹{Number(form.saveAmount).toLocaleString()}
+                    </Badge>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="relative overflow-hidden rounded-lg bg-background aspect-[33/42] w-full max-w-[360px] border border-border flex items-center justify-center">
+              <div className="relative overflow-hidden rounded-xl bg-background/70 aspect-[33/42] w-full max-w-[340px] mx-auto border border-dashed border-border flex items-center justify-center p-6 text-center">
                 <div className="flex flex-col items-center justify-center text-muted-foreground">
-                  <div className="h-14 w-14 rounded-full border border-border flex items-center justify-center">
-                    <ImagePlus className="h-6 w-6" />
+                  <div className="h-14 w-14 rounded-full border border-border bg-card flex items-center justify-center shadow-sm">
+                    <ImagePlus className="h-6 w-6 text-secondary" />
                   </div>
-                  <div className="mt-3 text-sm">Preview will appear here</div>
+                  <div className="mt-3 text-sm font-medium text-foreground">Preview will appear here</div>
                   <div className="text-xs mt-1">Use ~3.3:4 (portrait) images — crop when you upload</div>
                 </div>
               </div>
             </div>
           )}
         </div>
-        <div className="md:col-span-2 bg-card rounded-lg p-6 space-y-4 min-w-0 overflow-hidden">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-2xl font-bold">Categories</h2>
-            <button
+      </div>
+      )}
+      {adminSection === "customers" && (() => {
+        const orderStatsByEmail = new Map<string, { count: number; spent: number }>();
+        for (const o of adminOrders) {
+          const emailKey = String(o.shipping?.email || "").trim().toLowerCase();
+          if (!emailKey) continue;
+          const prev = orderStatsByEmail.get(emailKey) || { count: 0, spent: 0 };
+          orderStatsByEmail.set(emailKey, {
+            count: prev.count + 1,
+            spent: prev.spent + Number(o.total || 0),
+          });
+        }
+        const filteredCustomers = adminCustomers.filter((c) => {
+          const q = customerSearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            String(c.name || "").toLowerCase().includes(q) ||
+            String(c.email || "").toLowerCase().includes(q) ||
+            String(c.phone || "").toLowerCase().includes(q)
+          );
+        });
+        return (
+          <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold">Registered Customers</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {adminCustomers.length} total customers
+                </p>
+              </div>
+              <Input
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search by name, email, or phone..."
+                className="w-full sm:w-72"
+              />
+            </div>
+            {filteredCustomers.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">No matching customers found.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="py-3 pr-4">Customer</th>
+                      <th className="py-3 pr-4">Phone</th>
+                      <th className="py-3 pr-4">Location</th>
+                      <th className="py-3 pr-4">Orders</th>
+                      <th className="py-3 text-right">Total Spend</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {filteredCustomers.map((c) => {
+                      const stats = orderStatsByEmail.get(c.email.toLowerCase()) || { count: 0, spent: 0 };
+                      return (
+                        <tr key={c.email} className="hover:bg-muted/30">
+                          <td className="py-3 pr-4">
+                            <p className="font-semibold capitalize">{c.name || "Customer"}</p>
+                            <p className="text-xs text-muted-foreground">{c.email}</p>
+                          </td>
+                          <td className="py-3 pr-4 text-muted-foreground">{c.phone ? `+91 ${c.phone}` : "—"}</td>
+                          <td className="py-3 pr-4 text-muted-foreground">
+                            {[c.city, c.state].filter(Boolean).join(", ") || "—"}
+                          </td>
+                          <td className="py-3 pr-4 font-medium">{stats.count}</td>
+                          <td className="py-3 text-right font-bold tabular-nums">
+                            ₹{stats.spent.toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {adminSection === "inventory" && (() => {
+        const filteredInventory = products.filter((p) => {
+          const q = inventorySearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            String(p.name || "").toLowerCase().includes(q) ||
+            String(p.category || "").toLowerCase().includes(q)
+          );
+        });
+        return (
+          <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold">Inventory Management</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Update stock counts across {products.length} sarees
+                </p>
+              </div>
+              <Input
+                value={inventorySearch}
+                onChange={(e) => setInventorySearch(e.target.value)}
+                placeholder="Filter sarees by name or category..."
+                className="w-full sm:w-72"
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="py-3 pr-4">Saree</th>
+                    <th className="py-3 pr-4">Category</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3 pr-4">Stock</th>
+                    <th className="py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {filteredInventory.slice(0, 60).map((p) => {
+                    const currentStock = Number(p.stock ?? 0);
+                    const draftValue = stockDrafts[p.id] ?? String(currentStock);
+                    return (
+                      <tr key={p.id} className="hover:bg-muted/30">
+                        <td className="py-3 pr-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={p.images?.[0] || "/placeholder.svg"}
+                              alt={p.name}
+                              className="h-10 w-10 rounded-lg object-cover object-top border shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-semibold capitalize truncate max-w-[260px]">{p.name}</p>
+                              <p className="text-xs text-muted-foreground">₹{Number(p.price || 0).toLocaleString()}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4 text-muted-foreground">{p.category || "—"}</td>
+                        <td className="py-3 pr-4">
+                          <Badge variant={currentStock === 0 ? "destructive" : currentStock <= 5 ? "secondary" : "outline"}>
+                            {currentStock === 0 ? "Out of Stock" : currentStock <= 5 ? "Low Stock" : "In Stock"}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <Input
+                            type="number"
+                            min={0}
+                            value={draftValue}
+                            onChange={(e) => setStockDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            className="w-24 h-8"
+                          />
+                        </td>
+                        <td className="py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8"
+                            disabled={updateStockMutation.isPending}
+                            onClick={() => updateStockMutation.mutate({ id: p.id, stock: Math.max(0, Number(draftValue || 0)) })}
+                          >
+                            Update
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {adminSection === "reports" && (() => {
+        const avgOrderValue = adminOrders.length > 0 ? Math.round(totalRevenue / adminOrders.length) : 0;
+        const statusCounts: Record<string, number> = {};
+        const productSales = new Map<string, { name: string; qty: number; revenue: number }>();
+        for (const o of adminOrders) {
+          const st = (o.status || "ordered").toLowerCase();
+          statusCounts[st] = (statusCounts[st] || 0) + 1;
+          for (const it of o.items || []) {
+            const key = String(it.name || it.productId || it.id || "Saree");
+            const prev = productSales.get(key) || { name: key, qty: 0, revenue: 0 };
+            const qty = Number(it.quantity || 1);
+            const rev = Number(it.price || 0) * qty;
+            productSales.set(key, { name: prev.name, qty: prev.qty + qty, revenue: prev.revenue + rev });
+          }
+        }
+        const topSelling = Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Revenue</p>
+                <p className="font-serif text-2xl md:text-3xl font-bold text-primary mt-1.5">₹{totalRevenue.toLocaleString()}</p>
+              </div>
+              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Avg Order Value</p>
+                <p className="font-serif text-2xl md:text-3xl font-bold text-foreground mt-1.5">₹{avgOrderValue.toLocaleString()}</p>
+              </div>
+              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Orders</p>
+                <p className="font-serif text-2xl md:text-3xl font-bold text-green-700 mt-1.5">{adminOrders.length}</p>
+              </div>
+              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Customers</p>
+                <p className="font-serif text-2xl md:text-3xl font-bold text-secondary mt-1.5">{adminCustomers.length}</p>
+              </div>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
+                <h2 className="font-serif text-xl font-bold border-b border-border/70 pb-3">Orders by Status</h2>
+                {Object.keys(statusCounts).length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-6 text-center">No order data available yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {Object.entries(statusCounts).map(([st, count]) => {
+                      const pct = adminOrders.length ? Math.round((count / adminOrders.length) * 100) : 0;
+                      return (
+                        <div key={st} className="space-y-1">
+                          <div className="flex justify-between text-xs font-medium">
+                            <span className="capitalize">{st.replace(/_/g, " ")}</span>
+                            <span className="text-muted-foreground">{count} ({pct}%)</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-muted overflow-hidden">
+                            <div className="h-full rounded-full bg-secondary" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
+                <h2 className="font-serif text-xl font-bold border-b border-border/70 pb-3">Top Performing Sarees</h2>
+                {topSelling.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-6 text-center">No sales recorded yet.</p>
+                ) : (
+                  <div className="divide-y divide-border/70">
+                    {topSelling.map((item) => (
+                      <div key={item.name} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-medium capitalize truncate">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">{item.qty} sold</p>
+                        </div>
+                        <span className="font-bold tabular-nums shrink-0">₹{item.revenue.toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {adminSection === "categories" && (
+        <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-6 space-y-4 min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-border/70 pb-4">
+            <div>
+              <h2 className="font-serif text-2xl font-bold">Categories</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Manage top-level collections and subcategories</p>
+            </div>
+            <Button
               type="button"
-              className="text-primary hover:underline"
+              variant="outline"
+              size="sm"
+              className="rounded-lg gap-1.5 border-secondary/40 text-foreground hover:bg-secondary/10"
               onClick={() => setAddingCategoryOpen((v) => !v)}
               aria-label="Add category"
             >
-              <Plus className="h-5 w-5" />
-            </button>
+              <Plus className="h-4 w-4 text-secondary" />
+              <span>Add Category</span>
+            </Button>
           </div>
           {addingCategoryOpen && (
             <div className="flex flex-wrap gap-2 min-w-0">
@@ -1083,7 +1653,7 @@ const Admin = () => {
             </Accordion>
           </div>
         </div>
-      </div>
+      )}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

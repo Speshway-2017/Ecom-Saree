@@ -132,10 +132,84 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       res.json({
         email,
         name,
-        role: user.role || "user"
+        role: user.role || "user",
+        phone: user.phone || null,
+        address: user.address || null,
+        city: user.city || null,
+        state: user.state || null,
+        pincode: user.pincode || null,
+        avatar: user.avatar || null,
+        createdAt: user.createdAt || null,
       });
     } catch (e) {
       res.status(500).json({ error: "Failed" });
+    }
+  });
+
+  router.put("/profile", authMiddleware, async (req, res) => {
+    try {
+      const { name, phone, address, city, state, pincode, avatar } = req.body || {};
+      const nameCheck = validateName(name);
+      if (!nameCheck.valid) {
+        return res.status(400).json({ error: nameCheck.error || "Invalid name" });
+      }
+      const cleanPhone = phone != null ? String(phone).trim() : "";
+      if (cleanPhone && !/^[6789]\d{9}$/.test(cleanPhone)) {
+        return res.status(400).json({ error: "Phone must be 10 digits starting with 9, 8, 7, or 6" });
+      }
+      const cleanPincode = pincode != null ? String(pincode).trim() : "";
+      if (cleanPincode && !/^\d{6}$/.test(cleanPincode)) {
+        return res.status(400).json({ error: "Pincode must be 6 digits" });
+      }
+      const updates = {
+        name: nameCheck.value,
+        phone: cleanPhone || null,
+        address: address != null && String(address).trim() !== "" ? String(address).trim() : null,
+        city: city != null && String(city).trim() !== "" ? String(city).trim() : null,
+        state: state != null && String(state).trim() !== "" ? String(state).trim() : null,
+        pincode: cleanPincode || null,
+      };
+      if (avatar !== undefined) {
+        if (avatar === null || avatar === "") {
+          updates.avatar = null;
+        } else if (typeof avatar === "string" && (avatar.startsWith("data:image/") || /^https?:\/\//.test(avatar)) && avatar.length <= 500000) {
+          updates.avatar = avatar;
+        } else {
+          return res.status(400).json({ error: "Invalid profile picture" });
+        }
+      }
+      const db = getDb();
+      let updatedUser = null;
+      if (db) {
+        await db.collection("users").updateOne(
+          { email: req.user.email },
+          { $set: updates }
+        );
+        updatedUser = await db.collection("users").findOne({ email: req.user.email });
+      } else {
+        const fileUsers = getFileUsers();
+        const idx = fileUsers.findIndex((u) => u.email === req.user.email);
+        if (idx === -1) return res.status(404).json({ error: "User not found" });
+        fileUsers[idx] = { ...fileUsers[idx], ...updates };
+        setFileUsers(fileUsers);
+        saveUsers();
+        updatedUser = fileUsers[idx];
+      }
+      if (!updatedUser) return res.status(404).json({ error: "User not found" });
+      res.json({
+        email: updatedUser.email && isValidEmailFormat(updatedUser.email) ? updatedUser.email : null,
+        name: updatedUser.name || null,
+        role: updatedUser.role || "user",
+        phone: updatedUser.phone || null,
+        address: updatedUser.address || null,
+        city: updatedUser.city || null,
+        state: updatedUser.state || null,
+        pincode: updatedUser.pincode || null,
+        avatar: updatedUser.avatar || null,
+        createdAt: updatedUser.createdAt || null,
+      });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to update profile" });
     }
   });
 
@@ -418,6 +492,37 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
     } catch (e) {
       console.error("Change email error:", e);
       res.status(500).json({ error: "Failed to change email" });
+    }
+  });
+
+  router.get("/admin/customers", authMiddleware, async (req, res) => {
+    try {
+      if (req.user?.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+      const db = getDb();
+      let list = [];
+      if (db) {
+        list = await db
+          .collection("users")
+          .find({}, { projection: { password: 0, resetPasswordToken: 0, resetPasswordExpires: 0 } })
+          .toArray();
+      } else {
+        list = getFileUsers();
+      }
+      const customers = list
+        .filter((u) => (u.role || "user") !== "admin")
+        .map((u) => ({
+          email: u.email || "",
+          name: u.name || null,
+          phone: u.phone || null,
+          city: u.city || null,
+          state: u.state || null,
+          createdAt: u.createdAt || null,
+        }));
+      res.json(customers);
+    } catch (e) {
+      res.status(500).json({ error: "Failed to load customers" });
     }
   });
 

@@ -156,11 +156,19 @@ const AdminSupport = () => {
   return (
     <div className="container px-4 py-8">
       <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="font-serif text-3xl md:text-4xl font-bold">Support Management</h1>
-          <Button variant="outline" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
+          <h1 className="font-serif text-3xl md:text-4xl font-bold">Support &amp; Blogs</h1>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => navigate("/admin/support")}>
+              Support
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin/blogs")}>
+              Blogs
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
+              Overview
+            </Button>
+          </div>
         </div>
 
         <div className="bg-card rounded-lg p-6 space-y-6">

@@ -66,7 +66,7 @@ const Home = () => {
       )}
 
       {banners.length > 0 && (
-        <section className="py-4 md:py-12 px-4 md:px-0 w-full">
+        <section className="py-4 md:py-12 px-4 md:px-0 w-full md:w-screen md:ml-[calc(-50vw+50%)] md:mr-[calc(-50vw+50%)]">
           <div className="w-full md:aspect-[16/5] md:min-h-[200px] overflow-hidden rounded-xl md:rounded-none shadow-sm md:shadow-none bg-background">
             <img
               src={banners[0]}
@@ -138,6 +138,27 @@ const Home = () => {
           </div>
         </section>
       )}
+
+      {/* Editorial Section - Desktop (original website) */}
+      <section className="hidden md:block py-16 bg-primary text-primary-foreground">
+        <div className="container px-4">
+          <div className="max-w-3xl mx-auto text-center space-y-6">
+            <h2 className="font-serif text-4xl font-bold">
+              Crafted with Tradition
+            </h2>
+            <p className="text-lg opacity-90">
+              Each saree in our collection is a masterpiece, handwoven by skilled artisans
+              using time-honored techniques passed down through generations. Experience the
+              perfect blend of heritage and contemporary elegance.
+            </p>
+            <Link to="/pages/about-us">
+              <Button size="lg" variant="secondary" className="mt-4">
+                Learn Our Story
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

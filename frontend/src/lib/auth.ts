@@ -57,7 +57,7 @@ export function getEmail(): string | null {
 const apiBase = import.meta.env.VITE_API_BASE_URL || "";
 export { apiBase };
 
-export async function register(payload: { email: string; password: string; name?: string; invite?: string }) {
+export async function register(payload: { email: string; password: string; name?: string; inviteCode?: string }) {
   const apiUrl = apiBase ? `${apiBase}/api/auth/register` : "/api/auth/register";
   const res = await fetch(apiUrl, {
     method: "POST",

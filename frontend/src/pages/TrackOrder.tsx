@@ -67,8 +67,8 @@ const TrackOrder = () => {
   };
 
   return (
-    <div className="container px-4 py-6 sm:py-8">
-      <div className="max-w-4xl mx-auto">
+    <div className="px-4 md:px-8 py-6 sm:py-8 md:min-h-[calc(100vh-4rem)] md:flex md:flex-col">
+      <div className="w-full md:flex-1 md:flex md:flex-col">
         <div className="mb-4">
           <Button
             type="button"
@@ -82,12 +82,13 @@ const TrackOrder = () => {
           </Button>
         </div>
 
+        <div className="md:flex-1 md:flex md:flex-col md:justify-center w-full">
         <div className="text-center mb-8">
           <h1 className="font-serif text-3xl md:text-4xl font-bold mb-2">Track Your Order</h1>
           <p className="text-muted-foreground">Enter your 12-digit tracking ID to check your order status</p>
         </div>
 
-        <form onSubmit={handleTrack} className="max-w-md mx-auto mb-8">
+        <form onSubmit={handleTrack} className="w-full max-w-xl mx-auto mb-8">
           <div className="space-y-4">
             <div>
               <Label htmlFor="trackingId">Tracking ID</Label>
@@ -273,6 +274,7 @@ const TrackOrder = () => {
             <p className="text-muted-foreground">Enter a tracking ID above to view your order status</p>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

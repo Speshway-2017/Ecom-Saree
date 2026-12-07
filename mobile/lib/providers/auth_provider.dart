@@ -123,6 +123,35 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateProfile({
+    String? name,
+    String? phone,
+    String? address,
+    String? city,
+    String? state,
+    String? pincode,
+  }) async {
+    final activeToken = _token;
+    if (activeToken == null || activeToken.isEmpty) {
+      throw const ApiException('Please login to update your profile.');
+    }
+    _setLoading(true);
+    try {
+      _user = await authService.updateProfile(
+        token: activeToken,
+        name: name,
+        phone: phone,
+        address: address,
+        city: city,
+        state: state,
+        pincode: pincode,
+      );
+      notifyListeners();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<void> logout() async {
     await tokenStorage.clearToken();
     _token = null;

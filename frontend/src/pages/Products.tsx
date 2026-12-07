@@ -23,6 +23,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { apiBase } from "@/lib/auth";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -652,39 +659,54 @@ const Products = () => {
         )}
       </div>
 
-      {/* Grid layout - Filters | (Header + Products). On mobile: 1 col, aside hidden; on lg: 2 cols side by side */}
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-x-0 gap-y-4 lg:gap-x-8 lg:gap-y-4 lg:items-start">
-        {/* Column 1: Filters sidebar - hidden on mobile (use Sheet Filters button) */}
-        <aside className="hidden lg:block min-w-0 overflow-hidden">
-          <div className="rounded-lg border bg-card p-4 sticky top-24 min-w-0 overflow-hidden">
-            <h2 className="text-sm font-semibold mb-4">Filters</h2>
-            <FiltersPanel
-              priceRange={priceRange}
-              setPriceRange={setPriceRangeClamped}
-              maxPrice={maxPrice}
-              selectedCategories={selectedCategories}
-              setSelectedCategories={setSelectedCategories}
-              selectedSubcategories={selectedSubcategories}
-              setSelectedSubcategories={setSelectedSubcategories}
-              categoriesData={categoriesData}
-              subsByCat={subsByCat}
-            />
-          </div>
-        </aside>
-        {/* Column 2: Header + Products - aligned with Filters (desktop only; mobile uses header above) */}
+      {/* Full-width products layout with Filter drawer & Sort By on desktop */}
+      <div className="grid grid-cols-1 gap-y-4">
         <div className="min-w-0 space-y-6">
-          <div className="hidden lg:flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="hidden lg:flex items-center justify-between gap-4">
             <h1 className="font-serif text-3xl md:text-4xl font-bold">Shop Sarees</h1>
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Sort By" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="new">New Arrivals</SelectItem>
-                <SelectItem value="price-low">Price: Low to High</SelectItem>
-                <SelectItem value="price-high">Price: High to Low</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-3">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="outline" className="gap-2">
+                    <ListFilter className="h-4 w-4" />
+                    Filter
+                    {selectedCategories.length + selectedSubcategories.length > 0 && (
+                      <span className="ml-0.5 rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                        {selectedCategories.length + selectedSubcategories.length}
+                      </span>
+                    )}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[340px] sm:w-[380px] overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle className="font-serif text-xl">Filters</SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-5">
+                    <FiltersPanel
+                      priceRange={priceRange}
+                      setPriceRange={setPriceRangeClamped}
+                      maxPrice={maxPrice}
+                      selectedCategories={selectedCategories}
+                      setSelectedCategories={setSelectedCategories}
+                      selectedSubcategories={selectedSubcategories}
+                      setSelectedSubcategories={setSelectedSubcategories}
+                      categoriesData={categoriesData}
+                      subsByCat={subsByCat}
+                    />
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Sort By" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="new">New Arrivals</SelectItem>
+                  <SelectItem value="price-low">Price: Low to High</SelectItem>
+                  <SelectItem value="price-high">Price: High to Low</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
       {totalProducts === 0 ? (

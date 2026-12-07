@@ -70,17 +70,30 @@ class _SplashScreenState extends State<SplashScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 96,
-                  height: 96,
+                  width: 112,
+                  height: 112,
                   decoration: BoxDecoration(
                     color: AppTheme.background,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(26),
                     border: Border.all(color: AppTheme.secondary, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: const Icon(
-                    Icons.auto_awesome,
-                    size: 46,
-                    color: AppTheme.primary,
+                  clipBehavior: Clip.antiAlias,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(23),
+                    child: Transform.scale(
+                      scale: 1.08,
+                      child: Image.asset(
+                        'assets/images/savitri-logo.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),

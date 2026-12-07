@@ -223,7 +223,7 @@ void main() {
 
       expect(find.text('Welcome Back'), findsOneWidget);
       expect(find.text('Sign In'), findsOneWidget);
-      expect(find.text('Browse as Guest'), findsOneWidget);
+      expect(find.text('Guest'), findsOneWidget);
       expect(find.text('Forgot Password?'), findsOneWidget);
     });
 

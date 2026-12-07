@@ -26,42 +26,41 @@ class ApiClient {
 
   String get _baseUrl => baseUrlOverride ?? ApiConfig.baseUrl;
 
-  Future<dynamic> get(String path, {String? token}) async {
-    final uri = Uri.parse('$_baseUrl$path');
-    try {
-      final response = await _client
-          .get(uri, headers: _headers(token))
-          .timeout(ApiConfig.timeout);
-      return _decodeResponse(response);
-    } on SocketException {
-      throw const ApiException(
-        'Cannot reach the server. Check your connection or backend URL.',
-      );
-    } on http.ClientException {
-      throw const ApiException(
-        'Cannot reach the server. Check your connection or backend URL.',
-      );
-    } on TimeoutException {
-      throw const ApiException('Server request timed out. Please try again.');
-    } on FormatException {
-      throw const ApiException('Invalid response format from server.');
-    }
-  }
+  Future<dynamic> get(String path, {String? token}) =>
+      _send(() => _client.get(Uri.parse('$_baseUrl$path'), headers: _headers(token)));
 
   Future<dynamic> post(
     String path, {
-    Map<String, dynamic>? body,
+    dynamic body,
     String? token,
-  }) async {
-    final uri = Uri.parse('$_baseUrl$path');
+  }) =>
+      _send(
+        () => _client.post(
+          Uri.parse('$_baseUrl$path'),
+          headers: _headers(token),
+          body: body != null ? jsonEncode(body) : null,
+        ),
+      );
+
+  Future<dynamic> put(
+    String path, {
+    dynamic body,
+    String? token,
+  }) =>
+      _send(
+        () => _client.put(
+          Uri.parse('$_baseUrl$path'),
+          headers: _headers(token),
+          body: body != null ? jsonEncode(body) : null,
+        ),
+      );
+
+  Future<dynamic> delete(String path, {String? token}) =>
+      _send(() => _client.delete(Uri.parse('$_baseUrl$path'), headers: _headers(token)));
+
+  Future<dynamic> _send(Future<http.Response> Function() requestFn) async {
     try {
-      final response = await _client
-          .post(
-            uri,
-            headers: _headers(token),
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConfig.timeout);
+      final response = await requestFn().timeout(ApiConfig.timeout);
       return _decodeResponse(response);
     } on SocketException {
       throw const ApiException(

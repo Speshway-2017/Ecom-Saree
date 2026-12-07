@@ -54,7 +54,7 @@ const queryClient = new QueryClient();
 const UserOnly = ({ children }: { children: JSX.Element }) => {
   const role = getRole();
   if (role === "admin") {
-    return <Navigate to="/admin/orders" replace />;
+    return <Navigate to="/admin" replace />;
   }
   return children;
 };

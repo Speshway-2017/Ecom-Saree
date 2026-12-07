@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   User,
@@ -14,9 +14,15 @@ import {
   ArrowLeft,
   Search,
   ListFilter,
+  Phone,
+  MapPin,
+  Pencil,
+  ShieldCheck,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/sonner";
 import { authFetch, clearAuth, getRole, getToken, getEmail } from "@/lib/auth";
 import { isValidEmailFormat } from "@/lib/validation";
 import type { Product } from "@/types/product";
@@ -29,8 +35,31 @@ import {
 import { addToCart, clearCart } from "@/lib/cart";
 
 const Account = () => {
-  type Profile = { email: string; name?: string; role?: string } | null;
+  type Profile = {
+    email: string;
+    name?: string | null;
+    role?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    avatar?: string | null;
+    createdAt?: string | number | null;
+  } | null;
   const [profile, setProfile] = useState<Profile>(null);
+  const [editingPersonal, setEditingPersonal] = useState(false);
+  const [savingPersonal, setSavingPersonal] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [personalForm, setPersonalForm] = useState({
+    name: "",
+    phone: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    avatar: "",
+  });
   const [ordersCount, setOrdersCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(() => getWishlist().length);
   const role = getRole();
@@ -47,14 +76,38 @@ const Account = () => {
   useEffect(() => {
     (async () => {
       try {
+        let savedAddr: Record<string, string> = {};
+        try {
+          const rawSaved = localStorage.getItem("saved_shipping_address");
+          if (rawSaved) savedAddr = JSON.parse(rawSaved) || {};
+        } catch {
+          // ignore
+        }
         const res = await authFetch("/api/auth/me");
         if (res.ok) {
           const data = await res.json();
-          setProfile({
+          const nextProfile: Profile = {
             email: data.email || null,
             name: data.name || null,
             role: data.role || null,
-          } as Profile);
+            phone: data.phone || savedAddr.phone || null,
+            address: data.address || savedAddr.address || null,
+            city: data.city || savedAddr.city || null,
+            state: data.state || savedAddr.state || null,
+            pincode: data.pincode || savedAddr.pincode || null,
+            avatar: data.avatar || null,
+            createdAt: data.createdAt || null,
+          };
+          setProfile(nextProfile);
+          setPersonalForm({
+            name: nextProfile?.name || "",
+            phone: nextProfile?.phone || "",
+            address: nextProfile?.address || "",
+            city: nextProfile?.city || "",
+            state: nextProfile?.state || "",
+            pincode: nextProfile?.pincode || "",
+            avatar: nextProfile?.avatar || "",
+          });
         }
       } catch {
         const email = getEmail();
@@ -134,9 +187,490 @@ const Account = () => {
     .map((part) => part[0]?.toUpperCase() || "")
     .join("");
 
+  const desktopTab =
+    activeTab === "orders"
+      ? "orders"
+      : activeTab === "wishlist"
+        ? "wishlist"
+        : "personal-info";
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        setPersonalForm((p) => ({ ...p, avatar: dataUrl }));
+        if (!editingPersonal) {
+          try {
+            const res = await authFetch("/api/auth/profile", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: profile?.name || "",
+                phone: profile?.phone || "",
+                address: profile?.address || "",
+                city: profile?.city || "",
+                state: profile?.state || "",
+                pincode: profile?.pincode || "",
+                avatar: dataUrl,
+              }),
+            });
+            if (res.ok) {
+              const updated = await res.json();
+              setProfile(updated);
+              toast.success("Profile picture updated");
+            } else {
+              toast.error("Failed to update profile picture");
+            }
+          } catch {
+            toast.error("Failed to update profile picture");
+          }
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const activeAvatar = editingPersonal ? personalForm.avatar : profile?.avatar;
+
+  const personalDetailsCard = (
+    <div className="bg-card rounded-2xl border p-4 sm:p-6 shadow-sm space-y-4 h-full">
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleAvatarFileChange}
+      />
+      <div className="flex items-center justify-between gap-3 pb-3 border-b">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => avatarInputRef.current?.click()}
+            title="Change profile picture"
+            className="relative w-14 h-14 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-serif text-lg font-bold shrink-0 overflow-hidden group cursor-pointer"
+          >
+            {activeAvatar ? (
+              <img
+                src={activeAvatar}
+                alt={displayName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initials || <User className="h-5 w-5" />
+            )}
+            <span className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <Camera className="h-4 w-4" />
+            </span>
+          </button>
+          <div className="min-w-0">
+            <h2 className="font-serif text-lg sm:text-xl font-bold truncate">
+              Personal Details
+            </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-xs text-muted-foreground truncate">
+                {validEmail || "Manage your contact & delivery details"}
+              </p>
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Change Photo
+              </button>
+              {editingPersonal && activeAvatar && (
+                <button
+                  type="button"
+                  onClick={() => setPersonalForm((p) => ({ ...p, avatar: "" }))}
+                  className="text-xs font-medium text-destructive hover:underline"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        {!editingPersonal && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setPersonalForm({
+                name: profile?.name || "",
+                phone: profile?.phone || "",
+                address: profile?.address || "",
+                city: profile?.city || "",
+                state: profile?.state || "",
+                pincode: profile?.pincode || "",
+                avatar: profile?.avatar || "",
+              });
+              setEditingPersonal(true);
+            }}
+            className="hidden md:inline-flex h-8 gap-1.5 rounded-lg shrink-0"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+        )}
+      </div>
+
+      {editingPersonal ? (
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSavingPersonal(true);
+            try {
+              const res = await authFetch("/api/auth/profile", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(personalForm),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                toast.error(data.error || "Failed to update personal details");
+                return;
+              }
+              setProfile(data);
+              try {
+                const existingRaw = localStorage.getItem("saved_shipping_address");
+                const existing = existingRaw ? JSON.parse(existingRaw) : {};
+                const nameParts = String(data.name || "").trim().split(/\s+/);
+                localStorage.setItem(
+                  "saved_shipping_address",
+                  JSON.stringify({
+                    ...existing,
+                    first: nameParts[0] || existing.first || "",
+                    last: nameParts.slice(1).join(" ") || existing.last || "",
+                    email: data.email || existing.email || "",
+                    phone: data.phone || "",
+                    address: data.address || "",
+                    city: data.city || "",
+                    state: data.state || "",
+                    pincode: data.pincode || "",
+                  })
+                );
+              } catch {
+                // ignore
+              }
+              setEditingPersonal(false);
+              toast.success("Personal details updated");
+            } catch {
+              toast.error("Failed to update personal details");
+            } finally {
+              setSavingPersonal(false);
+            }
+          }}
+        >
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Full Name
+            </label>
+            <Input
+              value={personalForm.name}
+              onChange={(e) => setPersonalForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="Enter full name"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Phone Number
+            </label>
+            <Input
+              type="tel"
+              maxLength={10}
+              value={personalForm.phone}
+              onChange={(e) => setPersonalForm((p) => ({ ...p, phone: e.target.value.replace(/\D/g, "") }))}
+              placeholder="10-digit mobile number"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Street Address
+            </label>
+            <Input
+              value={personalForm.address}
+              onChange={(e) => setPersonalForm((p) => ({ ...p, address: e.target.value }))}
+              placeholder="House no., street, locality"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                City
+              </label>
+              <Input
+                value={personalForm.city}
+                onChange={(e) => setPersonalForm((p) => ({ ...p, city: e.target.value }))}
+                placeholder="City"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                State
+              </label>
+              <Input
+                value={personalForm.state}
+                onChange={(e) => setPersonalForm((p) => ({ ...p, state: e.target.value }))}
+                placeholder="State"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Pincode
+              </label>
+              <Input
+                maxLength={6}
+                value={personalForm.pincode}
+                onChange={(e) => setPersonalForm((p) => ({ ...p, pincode: e.target.value.replace(/\D/g, "") }))}
+                placeholder="6-digit PIN"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <Button
+              type="submit"
+              disabled={savingPersonal}
+              className="w-full"
+            >
+              {savingPersonal ? "Saving..." : "Save Details"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={savingPersonal}
+              onClick={() => setEditingPersonal(false)}
+              className="w-full"
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="divide-y">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
+              <User className="h-4 w-4 text-primary" />
+              <span>Full Name</span>
+            </div>
+            <span className="text-sm font-medium text-right capitalize truncate">
+              {profile?.name?.trim() || "- not added -"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
+              <Mail className="h-4 w-4 text-primary" />
+              <span>Email ID</span>
+            </div>
+            <span className="text-sm font-medium text-right break-all">
+              {validEmail || "- not added -"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
+              <Phone className="h-4 w-4 text-primary" />
+              <span>Phone</span>
+            </div>
+            <span className="text-sm font-medium text-right">
+              {profile?.phone ? `+91 ${profile.phone}` : "- not added -"}
+            </span>
+          </div>
+          <div className="flex items-start justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
+              <MapPin className="h-4 w-4 text-primary" />
+              <span>Address</span>
+            </div>
+            <span className="text-sm font-medium text-right max-w-[60%] break-words">
+              {[profile?.address, profile?.city, profile?.state, profile?.pincode]
+                .filter((v) => v && String(v).trim() !== "")
+                .join(", ") || "- not added -"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              <span>Account</span>
+            </div>
+            <span className="text-sm font-medium text-right">
+              {profile?.createdAt
+                ? `Member since ${new Date(profile.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}`
+                : "Verified Customer"}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="container px-3 sm:px-4 py-4 sm:py-8 pb-8">
-      <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
+    <div className="px-3 sm:px-4 md:px-8 py-4 sm:py-8 md:py-8 pb-8 md:min-h-[calc(100vh-4rem)] md:flex md:flex-col">
+      {/* Desktop Editorial 2-Column Dashboard */}
+      <div className="hidden md:flex md:flex-1 w-full">
+        <div className="w-full grid md:grid-cols-[300px_minmax(0,1fr)] gap-6 items-stretch">
+          {/* Left Sidebar */}
+          <aside className="h-full">
+            <nav className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm space-y-1.5 h-full flex flex-col justify-between">
+              <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPersonal(false);
+                  setSearchParams({ tab: "personal-info" });
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  desktopTab === "personal-info"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-foreground/80 hover:bg-muted/50"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <User className="h-4 w-4" />
+                  Personal Information
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPersonal(false);
+                  setSearchParams({ tab: "orders" });
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  desktopTab === "orders"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-foreground/80 hover:bg-muted/50"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Package className="h-4 w-4" />
+                  My Orders
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPersonal(false);
+                  setSearchParams({ tab: "wishlist" });
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  desktopTab === "wishlist"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-foreground/80 hover:bg-muted/50"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Heart className="h-4 w-4" />
+                  Saved Wishlist
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </button>
+
+              <div className="my-1.5 border-t border-border/60" />
+
+              <Link
+                to="/track-order"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Truck className="h-4 w-4" />
+                  Track Order
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
+
+              <Link
+                to="/products"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ShoppingBag className="h-4 w-4" />
+                  Browse Sarees
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
+
+              <Link
+                to="/pages/contact-us"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <HeadphonesIcon className="h-4 w-4" />
+                  Customer Support
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
+              </div>
+              <div className="pt-2 mt-2 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Log Out
+                </button>
+              </div>
+            </nav>
+          </aside>
+
+          {/* Right Panel */}
+          <div className="min-w-0">
+            {desktopTab === "personal-info" && personalDetailsCard}
+            {desktopTab === "orders" && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="font-serif text-2xl font-bold uppercase tracking-wide">
+                    Order History
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {ordersCount} {ordersCount === 1 ? "order" : "orders"} placed
+                  </p>
+                </div>
+                <OrdersContent />
+              </div>
+            )}
+            {desktopTab === "wishlist" && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="font-serif text-2xl font-bold uppercase tracking-wide">
+                    Saved Wishlist
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {wishlistCount} {wishlistCount === 1 ? "saree" : "sarees"} saved
+                  </p>
+                </div>
+                <WishlistContent />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Layout */}
+      <div className="md:hidden max-w-4xl mx-auto space-y-4 sm:space-y-6">
         {/* Luxury Branded Profile Header (shown on Profile screen only) */}
         {activeTab === "profile" && (
         <div className="rounded-2xl bg-primary text-primary-foreground p-5 sm:p-6 shadow-md overflow-hidden relative">
@@ -301,41 +835,46 @@ const Account = () => {
 
         {activeTab === "personal-info" && (
           <div className="space-y-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setSearchParams({})}
-              className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
-            >
-              <ArrowLeft className="h-4 w-4 mr-1.5" />
-              Back
-            </Button>
-            <div className="bg-card rounded-2xl border p-4 sm:p-6 shadow-sm">
-              <h2 className="font-serif text-lg sm:text-xl font-bold mb-4">
-                Personal Information
-              </h2>
-              <div className="divide-y">
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
-                    <User className="h-4 w-4 text-primary" />
-                    <span>Full Name</span>
-                  </div>
-                  <span className="text-sm font-medium text-right capitalize truncate">
-                    {profile?.name?.trim() || "- not added -"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <div className="flex items-center gap-2.5 text-sm text-muted-foreground shrink-0">
-                    <Mail className="h-4 w-4 text-primary" />
-                    <span>Email ID</span>
-                  </div>
-                  <span className="text-sm font-medium text-right break-all">
-                    {validEmail || "- not added -"}
-                  </span>
-                </div>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setEditingPersonal(false);
+                  setSearchParams({});
+                }}
+                className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+              >
+                <ArrowLeft className="h-4 w-4 mr-1.5" />
+                Back
+              </Button>
+              {!editingPersonal && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPersonalForm({
+                      name: profile?.name || "",
+                      phone: profile?.phone || "",
+                      address: profile?.address || "",
+                      city: profile?.city || "",
+                      state: profile?.state || "",
+                      pincode: profile?.pincode || "",
+                      avatar: profile?.avatar || "",
+                    });
+                    setEditingPersonal(true);
+                  }}
+                  className="h-8 gap-1.5 rounded-lg"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </Button>
+              )}
             </div>
+
+            {personalDetailsCard}
           </div>
         )}
 

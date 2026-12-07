@@ -171,18 +171,26 @@ const AdminGallery = () => {
   return (
     <div className="container px-4 py-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
           <div>
             <h1 className="font-serif text-3xl md:text-4xl font-bold mb-2">
-              Image Gallery
+              Gallery &amp; Settings
             </h1>
             <p className="text-muted-foreground">
               {totalImages} images across {categories.length} categories
             </p>
           </div>
-          <Button variant="outline" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin/settings")}>
+              Site Settings
+            </Button>
+            <Button size="sm" onClick={() => navigate("/admin/gallery")}>
+              Image Gallery
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
+              Overview
+            </Button>
+          </div>
         </div>
 
         {/* Search */}

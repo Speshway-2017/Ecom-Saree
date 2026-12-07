@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell, Mail, Phone, ShieldCheck, Instagram, Facebook, LayoutDashboard, Image as ImageIcon, FileText, Images, Settings as SettingsIcon, Headphones, Users, Boxes, BarChart3, FolderTree } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/SearchInput";
@@ -34,7 +34,35 @@ const Layout = ({ children }: LayoutProps) => {
     if (category) return location.pathname === "/products" && searchParams.get("category") === category;
     return location.pathname === "/products" && !searchParams.get("category");
   };
-  const isAdminNavActive = (path: string) => location.pathname === path;
+  const currentSection = searchParams.get("section");
+  const isAdminNavActive = (path: string) => {
+    if (path === "/admin") {
+      return location.pathname === "/admin" && (!currentSection || currentSection === "overview" || currentSection === "add-product");
+    }
+    if (path.includes("?section=")) {
+      const targetSection = path.split("?section=")[1];
+      return location.pathname === "/admin" && currentSection === targetSection;
+    }
+    if (path === "/admin/support") {
+      return location.pathname === "/admin/support" || location.pathname === "/admin/blogs";
+    }
+    if (path === "/admin/settings") {
+      return location.pathname === "/admin/settings" || location.pathname === "/admin/gallery";
+    }
+    return location.pathname === path;
+  };
+  const adminNavItems = [
+    { to: "/admin", label: "Dashboard Overview", icon: LayoutDashboard },
+    { to: "/admin/products", label: "Manage Products", icon: Package },
+    { to: "/admin?section=categories", label: "Categories Management", icon: FolderTree },
+    { to: "/admin/orders", label: "Orders Management", icon: ShoppingBag, badge: adminOrdersCount },
+    { to: "/admin?section=customers", label: "Customer Management", icon: Users },
+    { to: "/admin?section=inventory", label: "Inventory Management", icon: Boxes },
+    { to: "/admin?section=reports", label: "Sales & Revenue Reports", icon: BarChart3 },
+    { to: "/admin/lander-assets", label: "Landing Page Assets", icon: ImageIcon },
+    { to: "/admin/support", label: "Support & Blogs", icon: Headphones },
+    { to: "/admin/settings", label: "Gallery & Settings", icon: SettingsIcon },
+  ];
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -209,7 +237,7 @@ const Layout = ({ children }: LayoutProps) => {
   return (
     <div className={`min-h-screen flex flex-col ${showMobileBottomBar && !isProductDetailPage ? "pb-16 md:pb-0" : ""}`}>
       <header className={`${isProductDetailPage ? "hidden md:block" : ""} sticky top-0 z-50 w-full border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60`}>
-        <div className="container flex h-16 items-center justify-between px-4">
+        <div className="container relative flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-6">
             {!showMobileBottomBar && (
               <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -222,46 +250,21 @@ const Layout = ({ children }: LayoutProps) => {
                 <nav className="flex flex-1 flex-col divide-y divide-border/40 pt-2">
                   {role === "admin" ? (
                     <>
-                      <SheetClose asChild>
-                        <Link to="/admin" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin") ? "text-primary" : ""}`}>
-                          Admin Dashboard
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/lander-assets" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/lander-assets") ? "text-primary" : ""}`}>
-                          Lander Assets
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/products" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/products") ? "text-primary" : ""}`}>
-                          Manage Products
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/orders" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/orders") ? "text-primary" : ""}`}>
-                          Orders
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/support" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/support") ? "text-primary" : ""}`}>
-                          Support
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/blogs" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/blogs") ? "text-primary" : ""}`}>
-                          Blogs
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/gallery" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/gallery") ? "text-primary" : ""}`}>
-                          Gallery
-                        </Link>
-                      </SheetClose>
-                      <SheetClose asChild>
-                        <Link to="/admin/settings" className={`py-3 text-[1.0625rem] font-medium hover:text-primary ${isAdminNavActive("/admin/settings") ? "text-primary" : ""}`}>
-                          Settings
-                        </Link>
-                      </SheetClose>
+                      {adminNavItems.map((item) => (
+                        <SheetClose asChild key={item.to}>
+                          <Link
+                            to={item.to}
+                            className={`py-3 text-[1.0625rem] font-medium hover:text-primary flex items-center justify-between ${
+                              isAdminNavActive(item.to) ? "text-primary" : ""
+                            }`}
+                          >
+                            <span>{item.label}</span>
+                            {item.badge && item.badge > 0 ? (
+                              <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
+                            ) : null}
+                          </Link>
+                        </SheetClose>
+                      ))}
                     </>
                   ) : (
                     <>
@@ -342,161 +345,69 @@ const Layout = ({ children }: LayoutProps) => {
             )}
 
             <Link to="/" className="flex items-center gap-2.5">
-              <span className="h-10 w-10 rounded-xl overflow-hidden border border-primary/25 shadow-sm shrink-0 bg-[#fbf6ee] flex items-center justify-center">
+              <span className="h-10 w-10 md:h-11 md:w-11 rounded-xl overflow-hidden border border-primary/25 shadow-sm shrink-0 bg-[#fbf6ee] flex items-center justify-center">
                 <img
                   src="/images/savitri-logo.jpg"
                   alt={settings?.siteTitle || "Savitri Sarees"}
-                  className="h-full w-full object-cover scale-[1.26]"
+                  className="h-full w-full object-contain"
                 />
               </span>
-              <span className="font-serif text-xl sm:text-2xl font-bold text-primary">
+              <span className="font-serif text-xl md:text-2xl font-bold text-primary">
                 {settings?.siteTitle || "Savitri Sarees"}
               </span>
             </Link>
 
             {role !== "admin" && (
-              <nav className="hidden md:flex items-center gap-0">
+              <nav className="hidden md:flex items-center gap-8 md:absolute md:left-1/2 md:-translate-x-1/2">
                 <Link
-                  to="/products"
-                  className={`text-sm font-medium hover:text-primary transition-colors px-2 ${isUserNavActive("/products") ? "text-primary" : ""}`}
+                  to="/"
+                  className={`text-xs font-medium uppercase tracking-[0.2em] hover:text-primary transition-colors pb-1 border-b-2 ${
+                    isUserNavActive("/") ? "text-primary border-primary" : "text-muted-foreground border-transparent"
+                  }`}
                 >
-                  Shop
-                </Link>
-                <Link
-                  to="/products?category=sale"
-                  className={`text-sm font-medium hover:text-primary transition-colors px-2 ${isUserNavActive("/products", "sale") ? "text-primary" : ""}`}
-                >
-                  Sale
-                </Link>
-                <Link
-                  to="/products?category=bestsellers"
-                  className={`text-sm font-medium hover:text-primary transition-colors px-2 ${isUserNavActive("/products", "bestsellers") ? "text-primary" : ""}`}
-                >
-                  Best Sellers
+                  Home
                 </Link>
                 <Link
                   to="/pages/about-us"
-                  className={`text-sm font-medium hover:text-primary transition-colors px-2 ${isUserNavActive("/pages/about-us") ? "text-primary" : ""}`}
+                  className={`text-xs font-medium uppercase tracking-[0.2em] hover:text-primary transition-colors pb-1 border-b-2 ${
+                    isUserNavActive("/pages/about-us") ? "text-primary border-primary" : "text-muted-foreground border-transparent"
+                  }`}
                 >
                   About Us
                 </Link>
                 <Link
-                  to="/blog"
-                  className={`text-sm font-medium hover:text-primary transition-colors px-2 ${isUserNavActive("/blog") ? "text-primary" : ""}`}
+                  to="/products"
+                  className={`text-xs font-medium uppercase tracking-[0.2em] hover:text-primary transition-colors pb-1 border-b-2 ${
+                    isUserNavActive("/products") ? "text-primary border-primary" : "text-muted-foreground border-transparent"
+                  }`}
                 >
-                  Blog
+                  Products
+                </Link>
+                <Link
+                  to="/pages/contact-us"
+                  className={`text-xs font-medium uppercase tracking-[0.2em] hover:text-primary transition-colors pb-1 border-b-2 ${
+                    isUserNavActive("/pages/contact-us") ? "text-primary border-primary" : "text-muted-foreground border-transparent"
+                  }`}
+                >
+                  Contact Us
                 </Link>
               </nav>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            {role !== "admin" && !["/blog", "/pages/about-us"].includes(location.pathname) && (
-              <div className="hidden md:flex items-center gap-2">
-                {searchOpen ? (
-                  <>
-                    <SearchInput
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSearch();
-                      }}
-                      placeholder="Type To Search"
-                      className="w-[220px]"
-                    />
-                    <Button variant="ghost" size="icon" onClick={() => searchTerm.trim() ? handleSearch() : setSearchOpen(false)}>
-                      <Search className="h-5 w-5" />
-                    </Button>
-                  </>
-                ) : (
-                  <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)}>
-                    <Search className="h-5 w-5" />
-                  </Button>
-                )}
-              </div>
-            )}
-            {role === "admin" && (
-              <div className="hidden md:flex items-center gap-2">
-                <Link to="/admin">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin") ? "text-primary" : ""}`}>
-                    Admin Dashboard
-                  </Button>
-                </Link>
-                <Link to="/admin/lander-assets">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/lander-assets") ? "text-primary" : ""}`}>
-                    Lander Assets
-                  </Button>
-                </Link>
-                <Link to="/admin/products">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/products") ? "text-primary" : ""}`}>
-                    Manage Products
-                  </Button>
-                </Link>
-                <Link to="/admin/orders">
-                  <Button variant="ghost" className={`relative hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/orders") ? "text-primary" : ""}`}>
-                    Orders
-                    {adminOrdersCount > 0 && (
-                      <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 animate-pulse" />
-                    )}
-                  </Button>
-                </Link>
-                <Link to="/admin/support">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/support") ? "text-primary" : ""}`}>
-                    Support
-                  </Button>
-                </Link>
-                <Link to="/admin/blogs">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/blogs") ? "text-primary" : ""}`}>
-                    Blogs
-                  </Button>
-                </Link>
-                <Link to="/admin/gallery">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/gallery") ? "text-primary" : ""}`}>
-                    Gallery
-                  </Button>
-                </Link>
-                <Link to="/admin/settings">
-                  <Button variant="ghost" className={`hover:bg-transparent hover:text-primary ${isAdminNavActive("/admin/settings") ? "text-primary" : ""}`}>
-                    Settings
-                  </Button>
-                </Link>
-              </div>
-            )}
-            {role === "admin" ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon">
-                    <User className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="p-1">
-                  <DropdownMenuLabel>{getEmail() || "Admin"}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => { clearAuth(); clearCart(); clearWishlist(); navigate("/login"); }}>Logout</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : authed ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="hidden md:inline-flex">
-                    <User className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="p-1">
-                  <DropdownMenuItem onSelect={() => navigate("/account")}>My Account</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => navigate("/account?tab=wishlist")}>Wishlist</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => navigate("/orders")}>Orders</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { clearAuth(); clearCart(); clearWishlist(); navigate("/login"); }}>Logout</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Link to="/login" className="hidden md:inline-flex">
-                <Button variant="ghost" size="icon">
-                  <User className="h-5 w-5" />
-                </Button>
-              </Link>
-            )}
             {role !== "admin" && (
               <>
+                {authed && (
+                  <Link to="/cart" className="hidden md:inline-flex">
+                    <Button variant="ghost" size="icon" className="relative">
+                      <ShoppingCart className="h-5 w-5" />
+                      <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
+                        {cartCount}
+                      </span>
+                    </Button>
+                  </Link>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="md:hidden relative" aria-label="Notifications">
@@ -517,100 +428,264 @@ const Layout = ({ children }: LayoutProps) => {
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Link to="/cart" className="hidden md:inline-flex">
-                  <Button variant="ghost" size="icon" className="relative">
-                    <ShoppingCart className="h-5 w-5" />
-                    <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                      {cartCount}
-                    </span>
-                  </Button>
-                </Link>
               </>
+            )}
+            {role === "admin" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <User className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="p-1">
+                  <DropdownMenuLabel>{getEmail() || "Admin"}</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => { clearAuth(); clearCart(); clearWishlist(); navigate("/login"); }}>Logout</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : authed ? (
+              <Link to="/account" className="hidden md:inline-flex" aria-label="My Account">
+                <Button variant="ghost" size="icon">
+                  <User className="h-5 w-5" />
+                </Button>
+              </Link>
+            ) : (
+              <Link to="/login" className="hidden md:inline-flex">
+                <Button size="sm" className="rounded-lg px-5 font-semibold">
+                  Login
+                </Button>
+              </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 overflow-x-hidden min-w-0 w-full">{children}</main>
-
-      {!location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (
-      <footer className="hidden md:block border-t bg-card">
-        <div className="container px-4 py-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            <div>
-              <h3 className="font-serif text-lg font-semibold mb-3">{settings?.siteTitle ?? ""}</h3>
-              <p className="text-sm text-muted-foreground">
-                {settings?.description?.trim() ?? ""}
-              </p>
+      <div className="flex-1 flex min-w-0 w-full">
+        {role === "admin" && location.pathname !== "/login" && (
+          <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:justify-between border-r bg-card/95 px-3 py-5 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
+            <div className="space-y-1">
+              {adminNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = isAdminNavActive(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      active
+                        ? "bg-primary/10 text-primary font-semibold"
+                        : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && item.badge > 0 ? (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
             </div>
-            <div className="grid grid-cols-2 gap-6 md:contents">
-              <div>
-                <h4 className="font-semibold mb-3">Support</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>
-                    <Link to="/track-order" className="hover:text-foreground">Track Order</Link>
+            <div className="pt-4 mt-4 border-t border-border/70">
+              <button
+                type="button"
+                onClick={() => {
+                  clearAuth();
+                  clearCart();
+                  clearWishlist();
+                  navigate("/login");
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </aside>
+        )}
+        <main className="flex-1 overflow-x-hidden min-w-0 w-full">{children}</main>
+      </div>
+
+      {location.pathname !== "/login" && !location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (
+      <footer className="hidden md:block border-t bg-card">
+        <div className="container max-w-6xl mx-auto px-4 pt-12 pb-8">
+          <div className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1fr] gap-10 pb-10">
+            {/* Brand & Socials */}
+            <div className="space-y-4">
+              <Link to="/" className="inline-flex items-center gap-2.5">
+                <span className="h-10 w-10 rounded-xl overflow-hidden shrink-0 bg-[#fbf6ee] flex items-center justify-center">
+                  <img
+                    src="/images/savitri-logo.jpg"
+                    alt={settings?.siteTitle || "Savitri Sarees"}
+                    className="h-full w-full object-contain"
+                  />
+                </span>
+                <span className="font-serif text-xl font-bold tracking-wide text-primary">
+                  {settings?.siteTitle || "Savitri Sarees"}
+                </span>
+              </Link>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-xs">
+                {settings?.description?.trim() ||
+                  "Handcrafted heirloom sarees woven with pure silk, intricate zari, and timeless grace for every occasion."}
+              </p>
+              <div className="flex items-center gap-2.5 pt-1">
+                <a
+                  href={(settings?.socialLinks && Array.isArray(settings.socialLinks) && settings.socialLinks[0]?.url) || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                  className="h-9 w-9 rounded-full border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
+                >
+                  <Instagram className="h-4 w-4" />
+                </a>
+                <a
+                  href={(settings?.socialLinks && Array.isArray(settings.socialLinks) && settings.socialLinks[1]?.url) || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                  className="h-9 w-9 rounded-full border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
+                >
+                  <Facebook className="h-4 w-4" />
+                </a>
+                <Link
+                  to="/pages/contact-us"
+                  aria-label="Email Us"
+                  className="h-9 w-9 rounded-full border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
+                >
+                  <Mail className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Shop */}
+            <div>
+              <h4 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary mb-4">
+                Shop
+              </h4>
+              <ul className="space-y-2.5 text-xs text-muted-foreground">
+                <li>
+                  <Link to="/products" className="hover:text-foreground transition-colors">All Sarees</Link>
+                </li>
+                <li>
+                  <Link to="/products?category=Kanchipuram" className="hover:text-foreground transition-colors">Kanchipuram Silk</Link>
+                </li>
+                <li>
+                  <Link to="/products?category=Banarasi" className="hover:text-foreground transition-colors">Banarasi Silk</Link>
+                </li>
+                <li>
+                  <Link to="/products?category=Bridal" className="hover:text-foreground transition-colors">Bridal &amp; Festive</Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Company */}
+            <div>
+              <h4 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary mb-4">
+                Company
+              </h4>
+              <ul className="space-y-2.5 text-xs text-muted-foreground">
+                <li>
+                  <Link to="/pages/about-us" className="hover:text-foreground transition-colors">About Us</Link>
+                </li>
+                <li>
+                  <Link to="/pages/contact-us" className="hover:text-foreground transition-colors">Contact Us</Link>
+                </li>
+                <li>
+                  <Link to="/track-order" className="hover:text-foreground transition-colors">Track Order</Link>
+                </li>
+                <li>
+                  <Link to="/pages/returns-policy" className="hover:text-foreground transition-colors">Returns Policy</Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Legal & Privacy */}
+            <div>
+              <h4 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary mb-4">
+                Legal &amp; Privacy
+              </h4>
+              <ul className="space-y-2.5 text-xs text-muted-foreground">
+                {(footerPages?.length
+                  ? footerPages.filter((page) => page.slug === "terms-conditions" || page.slug === "privacy-policy")
+                  : [
+                      { slug: "terms-conditions", title: "Terms & Conditions" },
+                      { slug: "privacy-policy", title: "Privacy Policy" },
+                    ]
+                ).map((page) => (
+                  <li key={page.slug}>
+                    <Link
+                      to={`/pages/${page.slug}`}
+                      className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>{page.title}</span>
+                    </Link>
                   </li>
-                  {(footerPages?.length
-                    ? footerPages.filter((page) => page.slug !== "about-us" && page.slug !== "blog")
-                    : [
-                        { slug: "contact-us", title: "Contact Us" },
-                        { slug: "returns-policy", title: "Returns Policy" },
-                        { slug: "terms-conditions", title: "Terms & Conditions" },
-                        { slug: "privacy-policy", title: "Privacy Policy" },
-                      ]
-                  ).map((page) => (
-                    <li key={page.slug}>
-                      <Link to={`/pages/${page.slug}`} className="hover:text-foreground">{page.title}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-3">Follow Us</h4>
-                <div className="flex flex-col gap-2">
-                  {settings?.socialLinks && Array.isArray(settings.socialLinks) && settings.socialLinks.length > 0 ? (
-                    settings.socialLinks.map((link, index) => (
-                      <a
-                        key={index}
-                        href={link.url || "#"}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        {link.name}
-                      </a>
-                    ))
-                  ) : (
-                    <>
-                      <a href="#" className="text-muted-foreground hover:text-foreground">Instagram</a>
-                      <a href="#" className="text-muted-foreground hover:text-foreground">Facebook</a>
-                    </>
-                  )}
-                </div>
-              </div>
+                ))}
+              </ul>
             </div>
           </div>
-          <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground py-1">
-            © 2026 {settings?.siteTitle ?? ""}. All rights reserved By Speshway Solutions.
+
+          {/* Support Banner */}
+          <div className="rounded-xl border border-border/80 bg-background/70 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground">
+                Need Immediate Order Support?
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Our saree concierge assistance is available Mon–Sat, 10 AM – 7 PM across India.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="mailto:savitrisareemandir@gmail.com"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:border-secondary/60 transition-colors"
+              >
+                <Mail className="h-3.5 w-3.5 text-secondary" />
+                <span>savitrisareemandir@gmail.com</span>
+              </a>
+              <a
+                href="tel:+919876543210"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:border-secondary/60 transition-colors"
+              >
+                <Phone className="h-3.5 w-3.5 text-secondary" />
+                <span>+91 98765 43210</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Bottom Centered Brand & Copyright */}
+          <div className="mt-8 pt-6 border-t border-border/70 flex flex-col items-center text-center gap-3">
+            <div className="flex items-center gap-6 text-[11px] text-muted-foreground">
+              <Link to="/pages/terms-conditions" className="hover:text-foreground transition-colors">
+                Terms of Service
+              </Link>
+              <Link to="/pages/privacy-policy" className="hover:text-foreground transition-colors">
+                Privacy Policy
+              </Link>
+            </div>
+            <div className="inline-flex items-center gap-2 pt-1">
+              <img
+                src="/images/savitri-logo.jpg"
+                alt={settings?.siteTitle || "Savitri Sarees"}
+                className="h-6 w-6 rounded-md object-contain"
+              />
+              <span className="font-serif text-sm font-bold uppercase tracking-[0.3em] text-secondary">
+                {settings?.siteTitle || "Savitri Sarees"}
+              </span>
+            </div>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              © 2026 {settings?.siteTitle || "Savitri Sarees"} — All Rights Reserved
+            </p>
           </div>
         </div>
       </footer>
       )}
 
-      {/* Floating WhatsApp Button - Desktop only for non-admin users */}
-      {settings?.whatsappNumber && settings.whatsappNumber.trim() && role !== "admin" && !location.pathname.startsWith("/admin") && (
-        <a
-          href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, "")}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden md:block fixed bottom-6 right-6 z-50 hover:opacity-80 transition-opacity duration-200"
-          aria-label="Chat on WhatsApp"
-        >
-          <img src="/images/whatsapp-icon.png?v=3" alt="WhatsApp" className="h-12 w-12 object-contain drop-shadow-lg" />
-        </a>
-      )}
-
-      {/* Mobile Floating Cart Button - Replaces WhatsApp on mobile */}
+      {/* Mobile Floating Cart Button */}
       {showMobileBottomBar && !isProductDetailPage && location.pathname !== "/cart" && location.pathname !== "/checkout" && (
         <Link
           to="/cart"

@@ -10,7 +10,9 @@ class AppTheme {
   static const Color background = Color(0xFFFFF8F0); // hsl(33, 100%, 97%)
   static const Color surface = Colors.white;
   static const Color textPrimary = Color(0xFF333333);
+  static const Color textDark = textPrimary;
   static const Color textMuted = Color(0xFF777777);
+  static const Color muted = textMuted;
   static const Color border = Color(0xFFE6DFD5);
   static const Color error = Color(0xFFD93025);
   static const Color success = Color(0xFF1E7E34);

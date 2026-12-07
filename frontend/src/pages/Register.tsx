@@ -14,6 +14,7 @@ const Register = () => {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ firstName?: string; lastName?: string; email?: string; password?: string }>({});
@@ -62,7 +63,12 @@ const Register = () => {
     const fullName = [firstNameResult.value, lastNameResult.value].filter(Boolean).join(" ").trim() || undefined;
 
     try {
-      await register({ name: fullName, email: normalizedEmail, password });
+      await register({
+        name: fullName,
+        email: normalizedEmail,
+        password,
+        ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
+      });
       clearAuth();
       const params = new URLSearchParams(location.search);
       const redirect = params.get("redirect");
@@ -144,6 +150,15 @@ const Register = () => {
             </button>
           </div>
           {fieldErrors.password && <p className="text-sm text-destructive mt-1">{fieldErrors.password}</p>}
+        </div>
+        <div>
+          <Label htmlFor="inviteCode">Admin Invite Code (Optional)</Label>
+          <Input
+            id="inviteCode"
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            placeholder="Enter admin invite code if applicable"
+          />
         </div>
         <Button className="w-full" onClick={handleSubmit}>
           Create Account

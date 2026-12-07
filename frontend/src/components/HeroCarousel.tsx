@@ -151,7 +151,7 @@ const HeroCarousel = () => {
   return (
     <div className="px-3 pt-3 md:p-0">
     <div
-      className="relative w-full h-[46vh] min-h-[270px] max-h-[420px] md:h-[85vh] md:min-h-[500px] md:max-h-[90vh] rounded-2xl md:rounded-none shadow-md md:shadow-none overflow-hidden touch-pan-y select-none"
+      className="relative w-full h-[46vh] min-h-[270px] max-h-[420px] md:h-[calc(100vh-4rem)] md:min-h-[500px] md:max-h-[calc(100vh-4rem)] rounded-2xl md:rounded-none shadow-md md:shadow-none overflow-hidden touch-pan-y select-none"
       style={{ touchAction: "pan-y" }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -216,11 +216,11 @@ const HeroCarousel = () => {
             <img
               src={slide.image}
               alt={title}
-              className="w-full h-full object-cover object-top md:object-center"
+              className="w-full h-full object-cover object-top md:object-right-top"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent md:bg-gradient-to-r md:from-black/60 md:to-transparent pointer-events-none" />
             {(headingEnabled && title) || (subtitleEnabled && subtitle) || (buttonEnabled && buttonLabel) ? (
-              <div className="absolute inset-0 flex items-end pb-10 md:items-center md:pb-0 pointer-events-none z-10">
+              <div className="absolute inset-0 flex items-end pb-10 md:items-end md:pb-20 md:pt-0 pointer-events-none z-10">
                 <div className="container px-4 pointer-events-none">
                   <div className="max-w-2xl space-y-2 md:space-y-4 text-white pointer-events-none">
                     {headingEnabled && title && (

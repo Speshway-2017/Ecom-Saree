@@ -89,6 +89,33 @@ class AuthService {
     return user;
   }
 
+  Future<User> updateProfile({
+    required String token,
+    String? name,
+    String? phone,
+    String? address,
+    String? city,
+    String? state,
+    String? pincode,
+  }) async {
+    final data = await _api.put(
+      '/api/auth/profile',
+      token: token,
+      body: {
+        if (name != null) 'name': name.trim(),
+        if (phone != null) 'phone': phone.trim(),
+        if (address != null) 'address': address.trim(),
+        if (city != null) 'city': city.trim(),
+        if (state != null) 'state': state.trim(),
+        if (pincode != null) 'pincode': pincode.trim(),
+      },
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Unexpected profile update response.');
+    }
+    return User.fromJson(data);
+  }
+
   Future<String> forgotPassword(String email) async {
     final data = await _api.post(
       '/api/auth/forgot-password',

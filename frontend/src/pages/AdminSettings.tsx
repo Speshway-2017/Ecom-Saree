@@ -176,11 +176,19 @@ const AdminSettings = () => {
   return (
     <div className="container px-4 py-8">
       <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="font-serif text-3xl md:text-4xl font-bold">Site Settings</h1>
-          <Button variant="outline" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
+          <h1 className="font-serif text-3xl md:text-4xl font-bold">Gallery &amp; Settings</h1>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => navigate("/admin/settings")}>
+              Site Settings
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin/gallery")}>
+              Image Gallery
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
+              Overview
+            </Button>
+          </div>
         </div>
 
         <div className="bg-card rounded-lg p-6 space-y-6">

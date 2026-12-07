@@ -1,130 +1,165 @@
-import { Mail, Phone, MapPin, Clock } from "lucide-react";
+import { useState } from "react";
+import { Mail, Phone, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/sonner";
 
 const ContactUs = () => {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || !message.trim()) {
+      toast.error("Please fill in your name, email, and message.");
+      return;
+    }
+    toast.success("Message sent! We will get back to you shortly.");
+    setName("");
+    setEmail("");
+    setSubject("");
+    setMessage("");
+  };
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-bold text-[#991b1b] mb-4 font-serif">
-          Contact Us
+    <div className="py-10 md:py-14 space-y-10 max-w-5xl mx-auto">
+      {/* Header */}
+      <section className="text-center space-y-3 max-w-xl mx-auto">
+        <h1 className="font-serif text-4xl sm:text-5xl font-normal uppercase tracking-wide text-foreground">
+          CONTACT US
         </h1>
-        <p className="text-xl text-gray-600">
-          We'd love to hear from you. Get in touch with Savitri Saree Mandir
+        <div className="w-12 h-0.5 bg-secondary mx-auto" />
+        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed pt-1">
+          Have a question about your order, silk care, or bridal sarees? Send us a message or reach out directly.
         </p>
-      </div>
+      </section>
 
-      <div className="grid md:grid-cols-2 gap-8 mb-12">
-        <div className="bg-gray-50 rounded-lg p-6">
-          <div className="flex items-start gap-4">
-            <div className="bg-[#991b1b] rounded-full p-3">
-              <Mail className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-lg mb-2">Email Us</h3>
-              <p className="text-gray-600">Send us an email anytime</p>
-              <a href="mailto:info@savitrisareemandir.com" className="text-[#991b1b] hover:underline">
-                info@savitrisareemandir.com
-              </a>
-            </div>
+      {/* 3 Contact Info Cards */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <a
+          href="mailto:info@savitrisareemandir.com"
+          className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-sm hover:shadow-md transition-shadow"
+        >
+          <div className="h-11 w-11 rounded-xl bg-secondary/15 text-primary flex items-center justify-center shrink-0">
+            <Mail className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              EMAIL US
+            </p>
+            <p className="text-sm font-semibold text-foreground truncate">
+              INFO@SAVITRISAREE.COM
+            </p>
+          </div>
+        </a>
+
+        <a
+          href="tel:+919876543210"
+          className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-sm hover:shadow-md transition-shadow"
+        >
+          <div className="h-11 w-11 rounded-xl bg-secondary/15 text-primary flex items-center justify-center shrink-0">
+            <Phone className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              CALL / WHATSAPP
+            </p>
+            <p className="text-sm font-semibold text-foreground">
+              +91 98765 43210
+            </p>
+          </div>
+        </a>
+
+        <div className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-sm">
+          <div className="h-11 w-11 rounded-xl bg-secondary/15 text-primary flex items-center justify-center shrink-0">
+            <Clock className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              WORKING HOURS
+            </p>
+            <p className="text-sm font-semibold text-foreground">
+              MON – SAT: 10AM – 7PM
+            </p>
           </div>
         </div>
+      </section>
 
-        <div className="bg-gray-50 rounded-lg p-6">
-          <div className="flex items-start gap-4">
-            <div className="bg-[#991b1b] rounded-full p-3">
-              <Phone className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-lg mb-2">Call Us</h3>
-              <p className="text-gray-600">Speak with our team</p>
-              <a href="tel:+919876543210" className="text-[#991b1b] hover:underline">
-                +91 98765 43210
-              </a>
-            </div>
-          </div>
+      {/* Send a Message Card */}
+      <section className="max-w-3xl mx-auto w-full rounded-2xl border bg-card p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="space-y-1">
+          <h2 className="font-serif text-2xl sm:text-3xl font-normal uppercase tracking-wide text-foreground">
+            SEND A MESSAGE
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Fill out the form below and we will get back to you shortly.
+          </p>
         </div>
 
-        <div className="bg-gray-50 rounded-lg p-6">
-          <div className="flex items-start gap-4">
-            <div className="bg-[#991b1b] rounded-full p-3">
-              <MapPin className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-lg mb-2">Visit Us</h3>
-              <p className="text-gray-600">Come to our store</p>
-              <p className="text-gray-700">
-                Savitri Saree Mandir<br />
-                Main Street, City Center<br />
-                India
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-gray-50 rounded-lg p-6">
-          <div className="flex items-start gap-4">
-            <div className="bg-[#991b1b] rounded-full p-3">
-              <Clock className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-lg mb-2">Business Hours</h3>
-              <p className="text-gray-600">We're here to help</p>
-              <p className="text-gray-700">
-                Monday - Saturday: 10:00 AM - 8:00 PM<br />
-                Sunday: 11:00 AM - 6:00 PM
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-lg p-8 border border-gray-200">
-        <h2 className="text-2xl font-semibold text-[#991b1b] mb-6">Send us a Message</h2>
-        <p className="text-gray-700 mb-6">
-          Have a question or need assistance? Fill out the form below and we'll get back to you as soon as possible.
-        </p>
-        <div className="space-y-4">
-          <div className="grid md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Your Name</label>
-              <input
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                YOUR NAME
+              </label>
+              <Input
                 type="text"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#991b1b] focus:border-transparent"
-                placeholder="Enter Your Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your name"
+                className="h-11 bg-background"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Your Email</label>
-              <input
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                EMAIL ADDRESS
+              </label>
+              <Input
                 type="email"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#991b1b] focus:border-transparent"
-                placeholder="Enter Your Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="h-11 bg-background"
               />
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Subject</label>
-            <input
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              SUBJECT
+            </label>
+            <Input
               type="text"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#991b1b] focus:border-transparent"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
               placeholder="What is this regarding?"
+              className="h-11 bg-background"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Message</label>
-            <textarea
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              MESSAGE
+            </label>
+            <Textarea
               rows={5}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#991b1b] focus:border-transparent"
-              placeholder="Tell Us How We Can Help You..."
-            ></textarea>
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Tell us how we can help you..."
+              className="bg-background"
+            />
           </div>
-          <button className="w-full bg-[#991b1b] text-white py-3 px-6 rounded-lg font-semibold hover:bg-[#7a1515] transition-colors">
+
+          <Button type="submit" className="w-full h-11 rounded-xl font-semibold">
             Send Message
-          </button>
-        </div>
-      </div>
+          </Button>
+        </form>
+      </section>
     </div>
   );
 };
 
 export default ContactUs;
-

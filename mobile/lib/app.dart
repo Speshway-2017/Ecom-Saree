@@ -4,6 +4,7 @@ import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/auth_provider.dart';
+import 'providers/store_provider.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
@@ -12,6 +13,7 @@ import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/splash/splash_screen.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
+import 'services/store_service.dart';
 
 class _AppScrollBehavior extends MaterialScrollBehavior {
   const _AppScrollBehavior();
@@ -54,6 +56,10 @@ class _SavitriSareeAppState extends State<SavitriSareeApp> {
       );
   late final CatalogService _catalogService =
       widget.catalogService ?? CatalogService(_apiClient);
+  late final StoreProvider _storeProvider = StoreProvider(
+    storeService: StoreService(_apiClient),
+    authProvider: _authProvider,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +85,7 @@ class _SavitriSareeAppState extends State<SavitriSareeApp> {
         '/home': (_) => HomeScreen(
               authProvider: _authProvider,
               catalogService: _catalogService,
+              storeProvider: _storeProvider,
             ),
       },
     );

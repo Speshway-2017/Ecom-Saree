@@ -514,11 +514,16 @@ const AdminProducts = () => {
 
       <div className="container px-4 py-8 w-full max-w-full min-w-0">
       <div className="flex flex-col gap-4 mb-6">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h1 className="font-serif text-2xl md:text-4xl font-bold">Manage Products</h1>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button size="sm" className="bg-secondary text-secondary-foreground hover:bg-secondary/90" onClick={() => navigate("/admin?section=add-product")}>
+              + Add Saree
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
+              Overview
+            </Button>
+          </div>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 sm:items-center min-w-0">
           <SearchInput

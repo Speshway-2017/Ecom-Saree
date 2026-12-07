@@ -1,140 +1,143 @@
+import { Link } from "react-router-dom";
+import { ArrowRight, Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import hero1 from "@/assets/hero-saree-1.jpg";
+
+const stats = [
+  { value: "100% PURE", label: "Authentic Silk & Handloom" },
+  { value: "500+", label: "Master Weavers" },
+  { value: "4.9 / 5", label: "Customer Rating" },
+  { value: "5–6 DAYS", label: "Pan-India Delivery" },
+];
+
+const pillars = [
+  {
+    title: "Direct From Looms",
+    description:
+      "We partner directly with master weavers in Varanasi, Kanchipuram, and artisan clusters across India to preserve genuine heritage.",
+  },
+  {
+    title: "Uncompromising Craft",
+    description:
+      "Every saree is inspected thread by thread for pure zari, rich weave density, and enduring drape that lasts generations.",
+  },
+  {
+    title: "Curated For Every Moment",
+    description:
+      "From bridal Kanjeevarams and festive Banarasi silks to effortless handloom cottons, each piece is chosen with care.",
+  },
+];
+
+const commitments = [
+  "Authentic silk & handloom weaves at fair prices",
+  "Direct support for traditional artisan families",
+  "Dedicated styling & customer care for every order",
+  "Complimentary doorstep shipping across India",
+];
+
 const AboutUs = () => {
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="text-center pb-8 border-b-2 border-gray-200 mb-8">
-        <h1 className="text-4xl md:text-5xl font-bold text-[#991b1b] mb-4 font-serif">
-          Welcome to Savitri Saree Mandir
+    <div className="py-10 md:py-16 space-y-14">
+      {/* Editorial Header */}
+      <section className="max-w-3xl mx-auto text-center space-y-5 px-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-secondary">
+          Savitri Saree Mandir &bull; Heritage Craftsmanship
+        </p>
+        <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-normal tracking-wide uppercase leading-[1.12] text-foreground">
+          WE CURATE THE{" "}
+          <span className="text-secondary">TIMELESS SAREE</span>
         </h1>
-        <p className="text-xl text-gray-600 italic">
-          Your Trusted Destination for Authentic Indian Sarees
-        </p>
-      </div>
-
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          Our Story
-        </h2>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          At Savitri Saree Mandir, we celebrate the timeless elegance and cultural richness of Indian sarees. With a legacy spanning decades, we have been dedicated to bringing you the finest collection of handcrafted sarees that embody tradition, craftsmanship, and contemporary style.
-        </p>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          Our name, "Savitri Saree Mandir," reflects our commitment to being a sacred space (Mandir) where every saree is treated with reverence and care, just like the legendary Savitri who symbolizes strength, grace, and devotion.
+        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl mx-auto">
+          Savitri Saree Mandir was born from a reverence for authentic Indian handlooms. We collaborate directly with master weavers across heritage clusters to bring you pure silk, intricate zari, and enduring elegance.
         </p>
       </section>
 
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          Our Mission
-        </h2>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          Our mission is to preserve and promote the rich heritage of Indian textiles while making authentic sarees accessible to women across the globe. We believe that every saree tells a story, and we are honored to be part of your special moments.
-        </p>
+      <div className="border-t" />
+
+      {/* 4-Column Stat Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        {stats.map((stat) => (
+          <div
+            key={stat.value}
+            className="rounded-xl border bg-card px-4 py-7 text-center shadow-sm space-y-1.5"
+          >
+            <div className="font-serif text-2xl sm:text-3xl font-semibold tracking-wide text-secondary">
+              {stat.value}
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground font-medium">
+              {stat.label}
+            </p>
+          </div>
+        ))}
       </section>
 
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          What Sets Us Apart
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
-          <div className="p-6 bg-gray-50 rounded-lg border-l-4 border-[#991b1b]">
-            <h3 className="text-xl font-semibold text-[#991b1b] mb-3">Authenticity</h3>
-            <p className="text-base text-gray-700">
-              We source directly from renowned weavers and artisans across India, ensuring every saree is genuine and of the highest quality.
+      {/* Story & Craftsmanship Split */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+        <div className="md:col-span-5 relative rounded-2xl overflow-hidden border bg-card shadow-sm aspect-[4/5] max-h-[420px] w-full">
+          <img
+            src={hero1}
+            alt="Savitri Sarees Pure Silk"
+            className="h-full w-full object-cover object-[70%_15%]"
+          />
+        </div>
+
+        <div className="md:col-span-7 space-y-6">
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-secondary">
+              Our Philosophy
+            </p>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-foreground">
+              A Sacred Space for Indian Weaves
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Our name, &ldquo;Savitri Saree Mandir,&rdquo; reflects our promise to treat every saree with devotion and care—connecting skilled artisans with women who cherish grace, tradition, and quality.
             </p>
           </div>
-          <div className="p-6 bg-gray-50 rounded-lg border-l-4 border-[#991b1b]">
-            <h3 className="text-xl font-semibold text-[#991b1b] mb-3">Quality Craftsmanship</h3>
-            <p className="text-base text-gray-700">
-              Each saree in our collection is carefully selected, representing the finest examples of traditional and contemporary Indian craftsmanship.
-            </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+            {pillars.map((pillar) => (
+              <div
+                key={pillar.title}
+                className="rounded-xl border bg-card p-4 space-y-1.5"
+              >
+                <h3 className="font-serif text-base font-bold text-primary">
+                  {pillar.title}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {pillar.description}
+                </p>
+              </div>
+            ))}
           </div>
-          <div className="p-6 bg-gray-50 rounded-lg border-l-4 border-[#991b1b]">
-            <h3 className="text-xl font-semibold text-[#991b1b] mb-3">Diverse Collection</h3>
-            <p className="text-base text-gray-700">
-              From Banarasi and Kanjeevaram to Designer and Contemporary styles, we offer a wide range to suit every taste and occasion.
-            </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            {commitments.map((item) => (
+              <div key={item} className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className="h-5 w-5 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Check className="h-3 w-3" />
+                </span>
+                <span>{item}</span>
+              </div>
+            ))}
           </div>
-          <div className="p-6 bg-gray-50 rounded-lg border-l-4 border-[#991b1b]">
-            <h3 className="text-xl font-semibold text-[#991b1b] mb-3">Customer Care</h3>
-            <p className="text-base text-gray-700">
-              Your satisfaction is our priority. We provide personalized assistance to help you find the perfect saree for your special moments.
-            </p>
+
+          <div className="pt-2 flex flex-wrap gap-3">
+            <Link to="/products">
+              <Button className="rounded-xl px-6 font-semibold gap-2">
+                Explore Sarees
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link to="/pages/contact-us">
+              <Button variant="outline" className="rounded-xl px-6 font-semibold">
+                Contact Us
+              </Button>
+            </Link>
           </div>
         </div>
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          Our Heritage
-        </h2>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          Savitri Saree Mandir stands as a testament to India's rich textile heritage. We work closely with master craftsmen who have inherited generations of knowledge and skill. Our collection includes:
-        </p>
-        <ul className="list-none pl-0 space-y-3">
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            <strong>Banarasi Sarees:</strong> Luxurious silk sarees from Varanasi, known for their intricate zari work
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            <strong>Kanjeevaram Sarees:</strong> Traditional silk sarees from Tamil Nadu, celebrated for their durability and vibrant colors
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            <strong>Designer Sarees:</strong> Contemporary designs that blend traditional aesthetics with modern sensibilities
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            <strong>Handloom Sarees:</strong> Supporting local artisans and preserving traditional weaving techniques
-          </li>
-        </ul>
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          Our Commitment
-        </h2>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          We are committed to:
-        </p>
-        <ul className="list-none pl-0 space-y-3">
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            Providing authentic, high-quality sarees at fair prices
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            Supporting traditional artisans and weavers
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            Ensuring customer satisfaction through excellent service
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            Preserving and promoting Indian textile heritage
-          </li>
-          <li className="text-lg text-gray-700 pl-6 relative">
-            <span className="absolute left-0 text-[#991b1b] font-bold text-xl">✓</span>
-            Making sarees accessible to women everywhere
-          </li>
-        </ul>
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-3xl font-semibold text-[#991b1b] mb-6 pb-2 border-b border-gray-200">
-          Join Us on This Journey
-        </h2>
-        <p className="text-lg text-gray-700 mb-5 leading-relaxed">
-          Whether you're looking for a saree for a wedding, festival, or special occasion, or simply want to add to your collection, Savitri Saree Mandir is here to help you find the perfect piece. We invite you to explore our collection and experience the beauty and elegance of authentic Indian sarees.
-        </p>
-        <p className="text-lg text-[#991b1b] font-medium italic text-right mt-8">
-          Thank you for choosing Savitri Saree Mandir.
-        </p>
       </section>
     </div>
   );
 };
 
 export default AboutUs;
-

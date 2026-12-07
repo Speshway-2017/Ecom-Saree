@@ -69,8 +69,8 @@ const Cart = () => {
 
   if (cartItems.length === 0) {
     return (
-      <div className="container px-4 py-8 sm:py-14">
-        <div className="max-w-md mx-auto">
+      <div className="px-4 md:px-8 py-8 sm:py-10 md:min-h-[calc(100vh-4rem)] md:flex md:flex-col">
+        <div className="w-full max-w-md md:max-w-none mx-auto md:flex-1 md:flex md:flex-col">
           <div className="flex items-center gap-3 mb-6">
             <button
               type="button"
@@ -81,14 +81,14 @@ const Cart = () => {
               <ChevronLeft className="h-5 w-5" />
             </button>
             <div>
-              <h1 className="font-serif text-xl font-bold tracking-wide uppercase">
+              <h1 className="font-serif text-xl md:text-2xl font-bold tracking-wide uppercase">
                 Shopping Cart
               </h1>
               <p className="text-xs text-muted-foreground">0 products in cart</p>
             </div>
           </div>
 
-          <div className="rounded-2xl border bg-card p-8 text-center shadow-sm space-y-4">
+          <div className="rounded-2xl border bg-card p-8 md:p-14 text-center shadow-sm space-y-4 md:flex-1 md:flex md:flex-col md:items-center md:justify-center">
             <div className="h-16 w-16 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center">
               <ShoppingBag className="h-8 w-8" />
             </div>
@@ -108,8 +108,8 @@ const Cart = () => {
   }
 
   return (
-    <div className="container px-3 sm:px-4 py-4 sm:py-8 min-w-0 overflow-x-hidden">
-      <div className="max-w-5xl mx-auto">
+    <div className="px-3 sm:px-4 md:px-8 py-4 sm:py-8 md:min-h-[calc(100vh-4rem)] min-w-0 overflow-x-hidden">
+      <div className="w-full">
         {/* Header matching reference */}
         <div className="flex items-center gap-3 mb-4 sm:mb-6">
           <button
