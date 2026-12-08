@@ -35,21 +35,13 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _navigateNext() async {
-    final results = await Future.wait<dynamic>([
+    await Future.wait<dynamic>([
       widget.authProvider.bootstrap(),
       Future<void>.delayed(widget.delay),
     ]);
     if (!mounted) return;
 
-    final destination = results[0] as BootstrapDestination;
-    switch (destination) {
-      case BootstrapDestination.onboarding:
-        Navigator.of(context).pushReplacementNamed('/onboarding');
-      case BootstrapDestination.login:
-        Navigator.of(context).pushReplacementNamed('/login');
-      case BootstrapDestination.home:
-        Navigator.of(context).pushReplacementNamed('/home');
-    }
+    Navigator.of(context).pushReplacementNamed('/onboarding');
   }
 
   @override

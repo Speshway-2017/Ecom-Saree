@@ -22,7 +22,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Product } from "@/types/product";
 import { authFetch, getRole, getToken, apiBase } from "@/lib/auth";
-import { Plus, Trash2, ImagePlus, Pencil } from "lucide-react";
+import { Plus, Trash2, ImagePlus, Pencil, X, ArrowLeft } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
@@ -115,6 +115,7 @@ const AdminProducts = () => {
   // All hooks must be called before any conditional returns
   const PER_PAGE = 100;
   const searchParam = new URLSearchParams(location.search).get("query") || "";
+  const editParam = new URLSearchParams(location.search).get("edit");
   const [searchTerm, setSearchTerm] = useState(searchParam);
   const pageParam = new URLSearchParams(location.search).get("page");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -189,6 +190,28 @@ const AdminProducts = () => {
       return res.json();
     },
   });
+
+  useEffect(() => {
+    if (!editParam) {
+      setEditingId(null);
+      return;
+    }
+    const target = products.find((item) => item.id === editParam);
+    if (!target) return;
+    setEditingId(target.id);
+    setEdit({ price: String(target.price), stock: String(target.stock), discount: String(target.discount ?? "") });
+    setEditName(target.name);
+    setEditCategory(target.parentCategory || target.category);
+    setEditSubcategory(target.parentCategory ? target.category : "");
+    setEditImages((target.images || []).filter((u) => typeof u === "string" && u && !String(u).startsWith("blob:")));
+    setEditOriginalPrice(target.originalPrice ? String(target.originalPrice) : "");
+    setEditSaveAmount(target.saveAmount ? String(target.saveAmount) : "");
+    setEditIsSale(target.isSale || false);
+    setEditIsBestseller(target.isBestseller || false);
+    setEditDescription((target as any).description || "");
+    setEditDetails((target as any).details || "");
+    setEditCare((target as any).care || "");
+  }, [editParam, products]);
 
   const { data: categoriesData = [] } = useQuery<string[]>({
     queryKey: ["categories"],
@@ -512,288 +535,52 @@ const AdminProducts = () => {
         </DialogContent>
       </Dialog>
 
-      <div className="container px-4 py-8 w-full max-w-full min-w-0">
-      <div className="flex flex-col gap-4 mb-6">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h1 className="font-serif text-2xl md:text-4xl font-bold">Manage Products</h1>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button size="sm" className="bg-secondary text-secondary-foreground hover:bg-secondary/90" onClick={() => navigate("/admin?section=add-product")}>
-              + Add Saree
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
-              Overview
-            </Button>
-          </div>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center min-w-0">
-          <SearchInput
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") navigate(`/admin/products?query=${encodeURIComponent(searchTerm)}`);
-            }}
-            placeholder="Search Products"
-            className="w-full sm:w-[220px] md:w-[260px]"
-          />
-          <Button className="sm:shrink-0" onClick={() => navigate(`/admin/products?query=${encodeURIComponent(searchTerm)}`)}>Search</Button>
-        </div>
-      </div>
-
-      <section className="mb-8 min-w-0 w-full">
-        <h2 className="text-lg md:text-xl font-semibold mb-3">Categories</h2>
-        <div className="md:hidden chip-container">
-          <div className="flex flex-wrap gap-2 min-w-0 w-full chip-container">
-            <button onClick={() => setSelectedCategory(null)} className={`group rounded-lg border px-3 py-2 shrink-0 ${selectedCategory === null ? "bg-accent/10" : "bg-card"}`}>
-              <div className="text-sm font-semibold">All [{products.length}]</div>
-            </button>
-            {(categoriesData || []).map((c) => (
-              <button key={c} onClick={() => setSelectedCategory(c)} className={`flex items-center min-w-0 max-w-full rounded-lg border px-3 py-2 overflow-hidden shrink ${selectedCategory?.toLowerCase() === c.toLowerCase() ? "bg-primary/10 ring-1 ring-primary" : "bg-card"}`}>
-                <span className="text-sm font-semibold truncate-ellipsis block min-w-0 w-full">{c} [{catCounts[c] ?? 0}]</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="hidden md:flex flex-wrap gap-2 min-w-0 w-full">
-          <button onClick={() => setSelectedCategory(null)} className={`rounded-lg border px-3 py-2 shrink-0 ${selectedCategory === null ? "bg-accent/10" : "bg-card"}`}>
-            <div className="text-sm font-semibold">All [{products.length}]</div>
-          </button>
-          {(categoriesData || []).map((c) => (
-            <button key={c} onClick={() => setSelectedCategory(c)} className={`flex items-center min-w-0 max-w-full rounded-lg border px-3 py-2 overflow-hidden shrink ${selectedCategory?.toLowerCase() === c.toLowerCase() ? "bg-primary/10 ring-1 ring-primary" : "bg-card"}`}>
-              <span className="text-sm font-semibold truncate-ellipsis block min-w-0 w-full">{c} [{catCounts[c] ?? 0}]</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {selectedCategory && (manageSubcats || []).length > 0 && (
-        <div className="bg-card rounded-lg p-4 mb-6 chip-container">
-          <h3 className="text-sm font-semibold mb-2">Subcategories</h3>
-          <div className="flex flex-wrap gap-2 min-w-0 w-full chip-container">
-            <button onClick={() => setSelectedSub(null)} className={`rounded-lg border px-3 py-2 shrink-0 ${selectedSub === null ? "bg-accent/10" : "bg-card"}`}>
-              <div className="text-sm font-semibold">All [{subCounts["__ALL__"] ?? 0}]</div>
-            </button>
-            {(manageSubcats || []).map((s) => (
-              <button key={s} onClick={() => setSelectedSub(s)} className={`flex items-center min-w-0 max-w-full rounded-lg border px-3 py-2 overflow-hidden shrink ${selectedSub?.toLowerCase() === s.toLowerCase() ? "bg-primary/10 ring-1 ring-primary" : "bg-card"}`}>
-                <span className="text-sm font-semibold truncate-ellipsis block min-w-0 w-full">{s} [{subCounts[s] ?? 0}]</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="bg-card rounded-lg p-6 chip-container">
-        <div className="flex flex-col gap-4 mb-4">
-          <div className="text-sm text-muted-foreground chip-container flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-medium shrink-0">Add</span>
-            <span className="shrink-0">›</span>
-            <span className="truncate-ellipsis max-w-[100px] sm:max-w-[180px] min-w-0 inline-block align-baseline" title={selectedCategory ?? "All"}>{selectedCategory ?? "All"}</span>
-            <span className="shrink-0">›</span>
-            <span className="truncate-ellipsis max-w-[100px] sm:max-w-[180px] min-w-0 inline-block align-baseline" title={(manageSubcats || []).length > 0 ? (selectedSub || "All") : "-"}>{(manageSubcats || []).length > 0 ? (selectedSub || "All") : "-"}</span>
-            <span className="shrink-0">›</span>
-            <span className="truncate-ellipsis max-w-[100px] sm:max-w-[180px] min-w-0 inline-block align-baseline" title={localSearch ? localSearch : "All Products"}>{localSearch ? localSearch : "All Products"}</span>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:flex-wrap min-w-0">
-            <Select value={promoFilter} onValueChange={(v) => setPromoFilter(v as typeof promoFilter)}>
-              <SelectTrigger className="w-full sm:w-[180px]">
-                <SelectValue placeholder="Filter by promotion" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All [{promoCounts.all}]</SelectItem>
-                <SelectItem value="sale">Sale [{promoCounts.sale}]</SelectItem>
-                <SelectItem value="bestsellers">Bestsellers [{promoCounts.bestsellers}]</SelectItem>
-                <SelectItem value="sale-bestsellers">Sale & Bestsellers [{promoCounts["sale-bestsellers"]}]</SelectItem>
-              </SelectContent>
-            </Select>
-            <SearchInput
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder={selectedCategory ? `Search In ${selectedSub || selectedCategory}` : "Select A Category To Search"}
-              className="w-full sm:w-[240px]"
-              disabled={!selectedCategory}
-            />
-            <Button variant="outline" className="sm:shrink-0" disabled={!selectedCategory} onClick={() => setLocalSearch(localSearch.trim())}>Search</Button>
-          </div>
-        </div>
-        <div className="space-y-4">
-          {paginatedProducts.map((p: Product) => (
-            <div key={p.id} className="border rounded-lg p-4 relative">
-              <div className="flex flex-col gap-2 sm:gap-3 pr-16 sm:pr-20">
-                {/* Row 1: Image + Name (aligned next to each other) */}
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <img src={(p.images?.[0] && !String(p.images?.[0]).startsWith("blob:")) ? p.images![0] : "/placeholder.svg"} alt={p.name} className="w-16 h-16 sm:w-20 sm:h-20 rounded-md object-cover border shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {editingProductName === p.id ? (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full max-w-sm min-w-0 overflow-hidden">
-                          <Input 
-                            value={editingProductNameValue} 
-                            onChange={(e) => setEditingProductNameValue(e.target.value.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 50))} 
-                            className="input-no-grow h-9 w-full sm:min-w-0 sm:flex-1 text-base sm:text-sm" 
-                            maxLength={50}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                const v = editingProductNameValue.trim();
-                                if (!v || v === p.name) { 
-                                  setEditingProductName(null); 
-                                  return; 
-                                }
-                                updateMutation.mutate({
-                                  id: p.id,
-                                  payload: {
-                                    name: v,
-                                    price: Number(p.price),
-                                    stock: Number(p.stock),
-                                    discount: p.discount ? Number(p.discount) : undefined,
-                                    category: p.category,
-                                    images: (p.images || []).filter((u) => typeof u === "string" && u && !String(u).startsWith("blob:")),
-                                    originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
-                                    saveAmount: p.saveAmount ? Number(p.saveAmount) : undefined,
-                                    isSale: p.isSale || false,
-                                    isBestseller: p.isBestseller || false,
-                                  },
-                                }, {
-                                  onSuccess: () => {
-                                    toast.success("Product name updated");
-                                    setEditingProductName(null);
-                                  },
-                                  onError: () => {
-                                    toast.error("Failed to update product name");
-                                  }
-                                });
-                              } else if (e.key === "Escape") {
-                                setEditingProductName(null);
-                              }
-                            }}
-                            autoFocus
-                          />
-                          <div className="flex gap-2 shrink-0">
-                          <Button
-                            size="sm"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              const v = editingProductNameValue.trim();
-                              if (!v || v === p.name) { 
-                                setEditingProductName(null); 
-                                return; 
-                              }
-                              updateMutation.mutate({
-                                id: p.id,
-                                payload: {
-                                  name: v,
-                                  price: Number(p.price),
-                                  stock: Number(p.stock),
-                                  discount: p.discount ? Number(p.discount) : undefined,
-                                  category: p.category,
-                                  images: (p.images || []).filter((u) => typeof u === "string" && u && !String(u).startsWith("blob:")),
-                                  originalPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
-                                  saveAmount: p.saveAmount ? Number(p.saveAmount) : undefined,
-                                  isSale: p.isSale || false,
-                                  isBestseller: p.isBestseller || false,
-                                },
-                              }, {
-                                onSuccess: () => {
-                                  toast.success("Product name updated");
-                                  setEditingProductName(null);
-                                },
-                                onError: () => {
-                                  toast.error("Failed to update product name");
-                                }
-                              });
-                            }}
-                          >
-                            Save
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setEditingProductName(null);
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <p className="font-semibold break-words-safe min-w-0">{p.name}</p>
-                          <button
-                            type="button"
-                            className="text-muted-foreground hover:text-foreground"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setEditingProductName(p.id);
-                              setEditingProductNameValue(p.name);
-                            }}
-                            title="Edit product name"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {/* Row 2: Badges (below image + name) */}
-                <div className="flex flex-wrap gap-1 sm:gap-1.5">
-                  <Badge variant="outline" className="text-xs w-fit">₹{p.price}</Badge>
-                  <Badge variant="secondary" className="text-xs w-fit">{p.stock} in stock</Badge>
-                  {p.discount && <Badge className="text-xs w-fit">{p.discount}% OFF</Badge>}
-                  {p.originalPrice && (
-                    <span className="text-muted-foreground line-through text-xs sm:text-sm">₹{Number(p.originalPrice).toLocaleString()}</span>
-                  )}
-                  {p.saveAmount && (
-                    <Badge className="text-xs w-fit bg-yellow-500 text-yellow-900 hover:bg-yellow-500">Save ₹{Number(p.saveAmount).toLocaleString()}</Badge>
-                  )}
-                  {p.isSale && <Badge variant="destructive" className="text-xs w-fit">Sale</Badge>}
-                  {p.isBestseller && <Badge className="text-xs w-fit bg-yellow-500 text-white">Bestseller</Badge>}
+      {editParam ? (() => {
+        const editingProduct = products.find((item) => item.id === editParam);
+        if (!editingProduct) {
+          return (
+            <div className="px-4 md:px-8 py-8 max-w-4xl mx-auto space-y-4">
+              <Button variant="outline" size="sm" onClick={() => navigate("/admin/products")} className="gap-1.5">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Products
+              </Button>
+              <div className="bg-card rounded-2xl border p-8 text-center text-muted-foreground">
+                Loading product details...
+              </div>
+            </div>
+          );
+        }
+        const p = editingProduct;
+        return (
+          <div className="px-4 md:px-8 py-6 md:py-8 w-full max-w-5xl mx-auto space-y-6">
+            <div className="flex items-center justify-between gap-3 flex-wrap border-b border-border/70 pb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <Button variant="outline" size="sm" onClick={() => navigate("/admin/products")} className="gap-1.5 shrink-0">
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </Button>
+                <div className="min-w-0">
+                  <h1 className="font-serif text-2xl md:text-3xl font-bold truncate">Edit Saree</h1>
+                  <p className="text-xs text-muted-foreground truncate">{p.name}</p>
                 </div>
               </div>
-              <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex gap-1.5 sm:gap-2">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className={`h-7 w-7 sm:h-8 sm:w-8 rounded-full transition-transform duration-200 ${editingId === p.id ? "rotate-45" : ""}`}
-                  onClick={() => {
-                    if (editingId === p.id) {
-                      setEditingId(null);
-                    } else {
-                      setEditingId(p.id);
-                      setEdit({ price: String(p.price), stock: String(p.stock), discount: String(p.discount ?? "") });
-                      setEditName(p.name);
-                      setEditCategory(p.parentCategory || p.category);
-                      setEditSubcategory(p.parentCategory ? p.category : "");
-                      setEditImages((p.images || []).filter((u) => typeof u === "string" && u && !String(u).startsWith("blob:")));
-                      setEditOriginalPrice(p.originalPrice ? String(p.originalPrice) : "");
-                      setEditSaveAmount(p.saveAmount ? String(p.saveAmount) : "");
-                      setEditIsSale(p.isSale || false);
-                      setEditIsBestseller(p.isBestseller || false);
-                      setEditDescription((p as any).description || "");
-                      setEditDetails((p as any).details || "");
-                      setEditCare((p as any).care || "");
-                    }
-                  }}
-                  title={editingId === p.id ? "Close" : "Edit product"}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="h-7 w-7 sm:h-8 sm:w-8 rounded-full"
-                  onClick={() => setProductToDelete({ id: p.id, name: p.name || "this product" })}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+            </div>
 
-              {editingId === p.id && (
-                <div className="mt-4 space-y-4">
+            <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-5 md:p-6 space-y-5">
+              <div className="flex items-center gap-4 pb-4 border-b border-border/70">
+                <img
+                  src={(p.images?.[0] && !String(p.images?.[0]).startsWith("blob:")) ? p.images![0] : "/placeholder.svg"}
+                  alt={p.name}
+                  className="w-16 h-20 rounded-xl object-cover object-top border shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="font-serif text-lg font-bold capitalize truncate">{p.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    ₹{Number(p.price || 0).toLocaleString()} • {p.stock} in stock
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-4">
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="flex-1 min-w-[120px]">
                       <Label className="text-xs block mb-1">Price <span className="text-destructive">*</span></Label>
@@ -1037,7 +824,7 @@ const AdminProducts = () => {
                       })}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex justify-end gap-2 pt-2">
                     <Button
                       onClick={() => {
                         if (!editName?.trim()) {
@@ -1092,6 +879,7 @@ const AdminProducts = () => {
                           onSuccess: () => {
                             toast.success("Product updated successfully");
                             setEditingId(null);
+                            navigate("/admin/products");
                           },
                           onError: (error) => {
                             toast.error(error instanceof Error ? error.message : "Failed to update product");
@@ -1101,12 +889,101 @@ const AdminProducts = () => {
                     >
                       Save Changes
                     </Button>
-                    <Button variant="outline" onClick={() => setEditingId(null)}>Cancel</Button>
+                    <Button variant="outline" onClick={() => { setEditingId(null); navigate("/admin/products"); }}>Cancel</Button>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
-          ))}
+        );
+      })() : (
+      <div className="px-4 md:px-8 py-6 md:py-8 w-full max-w-[1440px] mx-auto min-w-0 space-y-6">
+        <div className="flex items-center justify-between gap-3 flex-wrap border-b border-border/70 pb-4">
+          <div>
+            <h1 className="font-serif text-2xl md:text-3xl font-bold">Manage Products</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Add, edit, price, and manage your saree catalog ({products.length} total).
+            </p>
+          </div>
+          <Button size="sm" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 rounded-lg px-4" onClick={() => navigate("/admin?section=add-product")}>
+            + Add Saree
+          </Button>
+        </div>
+
+        <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-4 sm:p-6 chip-container space-y-5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-4 border-b border-border/70 min-w-0">
+            <SearchInput
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setLocalSearch(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") navigate(`/admin/products?query=${encodeURIComponent(searchTerm)}`);
+              }}
+              placeholder="Search sarees by name or category..."
+              className="w-full sm:w-[300px] md:w-[340px]"
+            />
+            <Select value={promoFilter} onValueChange={(v) => setPromoFilter(v as typeof promoFilter)}>
+              <SelectTrigger className="w-full sm:w-[200px]">
+                <SelectValue placeholder="Filter by promotion" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All [{promoCounts.all}]</SelectItem>
+                <SelectItem value="sale">Sale [{promoCounts.sale}]</SelectItem>
+                <SelectItem value="bestsellers">Bestsellers [{promoCounts.bestsellers}]</SelectItem>
+                <SelectItem value="sale-bestsellers">Sale & Bestsellers [{promoCounts["sale-bestsellers"]}]</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-3">
+            {paginatedProducts.map((p: Product) => (
+              <div key={p.id} className="rounded-xl border border-border/80 bg-background/40 hover:bg-background/80 transition-colors p-4 relative">
+                <div className="flex flex-col gap-2 sm:gap-2.5 pr-24 sm:pr-28">
+                  <div className="flex items-start gap-3.5">
+                    <img src={(p.images?.[0] && !String(p.images?.[0]).startsWith("blob:")) ? p.images![0] : "/placeholder.svg"} alt={p.name} className="w-16 h-20 rounded-xl object-cover object-top border shrink-0" />
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold break-words-safe min-w-0">{p.name}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="text-xs w-fit">₹{p.price}</Badge>
+                        <Badge variant="secondary" className="text-xs w-fit">{p.stock} in stock</Badge>
+                        {p.discount && <Badge className="text-xs w-fit">{p.discount}% OFF</Badge>}
+                        {p.originalPrice && (
+                          <span className="text-muted-foreground line-through text-xs">₹{Number(p.originalPrice).toLocaleString()}</span>
+                        )}
+                        {p.saveAmount && (
+                          <Badge className="text-xs w-fit bg-yellow-500 text-yellow-900 hover:bg-yellow-500">Save ₹{Number(p.saveAmount).toLocaleString()}</Badge>
+                        )}
+                        {p.isSale && <Badge variant="destructive" className="text-xs w-fit">Sale</Badge>}
+                        {p.isBestseller && <Badge className="text-xs w-fit bg-yellow-500 text-white">Bestseller</Badge>}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-lg gap-1.5"
+                    onClick={() => navigate(`/admin/products?edit=${encodeURIComponent(p.id)}`)}
+                    title="Edit product"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="destructive"
+                    className="h-8 w-8 rounded-lg"
+                    onClick={() => setProductToDelete({ id: p.id, name: p.name || "this product" })}
+                    aria-label="Delete product"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
           {totalPages > 1 && (
             <nav className="mt-8 flex flex-wrap items-center justify-center gap-1" aria-label="Pagination">
               <Button
@@ -1166,6 +1043,7 @@ const AdminProducts = () => {
         </div>
       </div>
     </div>
+      )}
     </>
   );
 };

@@ -338,9 +338,6 @@ const AdminAboutUs = () => {
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <h1 className="font-serif text-3xl md:text-4xl font-bold">Edit About Us</h1>
-          <Button variant="outline" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
         </div>
 
         <div className="bg-card rounded-lg p-6 space-y-6">

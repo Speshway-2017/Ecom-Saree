@@ -11,7 +11,7 @@ import { authFetch, getRole, getToken, apiBase, syncRoleFromBackend } from "@/li
  
 import type { Product } from "@/types/product";
 import { ImagePlus, FileUp } from "lucide-react";
-import { Trash, X, Pencil, Plus } from "lucide-react";
+import { Trash, X, Pencil, Plus, ChevronUp, ChevronDown } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
@@ -60,15 +60,14 @@ const Admin = () => {
   const [isChecking, setIsChecking] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const sectionParam = searchParams.get("section");
-  const adminSection: "overview" | "add-product" | "categories" | "customers" | "inventory" | "reports" =
+  const adminSection: "overview" | "add-product" | "categories" | "customers" | "inventory" =
     sectionParam === "add-product" ||
     sectionParam === "categories" ||
     sectionParam === "customers" ||
-    sectionParam === "inventory" ||
-    sectionParam === "reports"
+    sectionParam === "inventory"
       ? sectionParam
       : "overview";
-  const setAdminSection = (next: "overview" | "add-product" | "categories" | "customers" | "inventory" | "reports") => {
+  const setAdminSection = (next: "overview" | "add-product" | "categories" | "customers" | "inventory") => {
     if (next === "overview") setSearchParams({});
     else setSearchParams({ section: next });
   };
@@ -523,74 +522,6 @@ const Admin = () => {
 
   return (
     <div className="px-4 md:px-8 py-6 md:py-8 max-w-[1440px] mx-auto overflow-x-hidden space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-5">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-secondary mb-1">
-            Savitri Admin Portal
-          </p>
-          <h1 className="font-serif text-2xl md:text-3xl font-bold tracking-tight">
-            {adminSection === "categories"
-              ? "Categories Management"
-              : adminSection === "customers"
-                ? "Customer Management"
-                : adminSection === "inventory"
-                  ? "Inventory Management"
-                  : adminSection === "reports"
-                    ? "Sales & Revenue Reports"
-                    : adminSection === "add-product"
-                      ? "Add New Saree"
-                      : "Dashboard Overview"}
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Store performance, catalog, customers, inventory, and revenue analytics.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            variant={adminSection === "overview" ? "default" : "outline"}
-            size="sm"
-            className="rounded-lg"
-            onClick={() => setAdminSection("overview")}
-          >
-            Overview
-          </Button>
-          <Button
-            variant={adminSection === "add-product" ? "default" : "outline"}
-            size="sm"
-            className="rounded-lg gap-1.5"
-            onClick={() => setAdminSection("add-product")}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Saree
-          </Button>
-          <Button
-            variant={adminSection === "categories" ? "default" : "outline"}
-            size="sm"
-            className="rounded-lg"
-            onClick={() => setAdminSection("categories")}
-          >
-            Categories
-          </Button>
-          <Button
-            variant={adminSection === "inventory" ? "default" : "outline"}
-            size="sm"
-            className="rounded-lg"
-            onClick={() => setAdminSection("inventory")}
-          >
-            Inventory
-          </Button>
-          <Button
-            variant={adminSection === "reports" ? "default" : "outline"}
-            size="sm"
-            className="rounded-lg"
-            onClick={() => setAdminSection("reports")}
-          >
-            Reports
-          </Button>
-        </div>
-      </div>
-
       {adminSection === "overview" && (
         <>
           {/* KPI Summary Strip */}
@@ -1361,13 +1292,43 @@ const Admin = () => {
                           </Badge>
                         </td>
                         <td className="py-3 pr-4">
-                          <Input
-                            type="number"
-                            min={0}
-                            value={draftValue}
-                            onChange={(e) => setStockDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
-                            className="w-24 h-8"
-                          />
+                          <div className="w-20 h-8 inline-flex items-center rounded-md border border-input bg-background px-1.5 gap-1">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={draftValue}
+                              onChange={(e) => {
+                                const cleaned = e.target.value.replace(/\D/g, "");
+                                setStockDrafts((d) => ({ ...d, [p.id]: cleaned }));
+                              }}
+                              aria-label={`Stock for ${p.name}`}
+                              className="w-full min-w-0 h-full text-xs font-medium bg-transparent text-left pl-1 focus:outline-none tabular-nums"
+                            />
+                            <div className="flex flex-col justify-center shrink-0 w-4 h-6">
+                              <button
+                                type="button"
+                                aria-label="Increase stock"
+                                onClick={() => {
+                                  const next = Math.max(0, Number(draftValue || 0) + 1);
+                                  setStockDrafts((d) => ({ ...d, [p.id]: String(next) }));
+                                }}
+                                className="h-3 flex items-center justify-center rounded-t hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              >
+                                <ChevronUp className="h-2.5 w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Decrease stock"
+                                onClick={() => {
+                                  const next = Math.max(0, Number(draftValue || 0) - 1);
+                                  setStockDrafts((d) => ({ ...d, [p.id]: String(next) }));
+                                }}
+                                className="h-3 flex items-center justify-center rounded-b hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              >
+                                <ChevronDown className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3 text-right">
                           <Button
@@ -1385,91 +1346,6 @@ const Admin = () => {
                   })}
                 </tbody>
               </table>
-            </div>
-          </div>
-        );
-      })()}
-
-      {adminSection === "reports" && (() => {
-        const avgOrderValue = adminOrders.length > 0 ? Math.round(totalRevenue / adminOrders.length) : 0;
-        const statusCounts: Record<string, number> = {};
-        const productSales = new Map<string, { name: string; qty: number; revenue: number }>();
-        for (const o of adminOrders) {
-          const st = (o.status || "ordered").toLowerCase();
-          statusCounts[st] = (statusCounts[st] || 0) + 1;
-          for (const it of o.items || []) {
-            const key = String(it.name || it.productId || it.id || "Saree");
-            const prev = productSales.get(key) || { name: key, qty: 0, revenue: 0 };
-            const qty = Number(it.quantity || 1);
-            const rev = Number(it.price || 0) * qty;
-            productSales.set(key, { name: prev.name, qty: prev.qty + qty, revenue: prev.revenue + rev });
-          }
-        }
-        const topSelling = Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
-        return (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Revenue</p>
-                <p className="font-serif text-2xl md:text-3xl font-bold text-primary mt-1.5">₹{totalRevenue.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Avg Order Value</p>
-                <p className="font-serif text-2xl md:text-3xl font-bold text-foreground mt-1.5">₹{avgOrderValue.toLocaleString()}</p>
-              </div>
-              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Orders</p>
-                <p className="font-serif text-2xl md:text-3xl font-bold text-green-700 mt-1.5">{adminOrders.length}</p>
-              </div>
-              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Customers</p>
-                <p className="font-serif text-2xl md:text-3xl font-bold text-secondary mt-1.5">{adminCustomers.length}</p>
-              </div>
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
-                <h2 className="font-serif text-xl font-bold border-b border-border/70 pb-3">Orders by Status</h2>
-                {Object.keys(statusCounts).length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-6 text-center">No order data available yet.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {Object.entries(statusCounts).map(([st, count]) => {
-                      const pct = adminOrders.length ? Math.round((count / adminOrders.length) * 100) : 0;
-                      return (
-                        <div key={st} className="space-y-1">
-                          <div className="flex justify-between text-xs font-medium">
-                            <span className="capitalize">{st.replace(/_/g, " ")}</span>
-                            <span className="text-muted-foreground">{count} ({pct}%)</span>
-                          </div>
-                          <div className="h-2 rounded-full bg-muted overflow-hidden">
-                            <div className="h-full rounded-full bg-secondary" style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
-                <h2 className="font-serif text-xl font-bold border-b border-border/70 pb-3">Top Performing Sarees</h2>
-                {topSelling.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-6 text-center">No sales recorded yet.</p>
-                ) : (
-                  <div className="divide-y divide-border/70">
-                    {topSelling.map((item) => (
-                      <div key={item.name} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-medium capitalize truncate">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">{item.qty} sold</p>
-                        </div>
-                        <span className="font-bold tabular-nums shrink-0">₹{item.revenue.toLocaleString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         );

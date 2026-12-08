@@ -1025,9 +1025,6 @@ const AdminLanderAssets = () => {
     <div className="container max-w-[1400px] px-4 md:px-8 py-6">
       <div className="flex items-center justify-between gap-3 mb-6">
         <h1 className="font-serif text-2xl md:text-3xl font-bold">Lander Assets</h1>
-        <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" onClick={() => navigate("/admin")} title="Back to Admin" aria-label="Back to Admin">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
       </div>
 
       <div className="space-y-8">

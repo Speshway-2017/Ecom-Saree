@@ -79,12 +79,9 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
     }
   };
 
-  const stock = Number(product.stock ?? 0);
-
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (stock < 1) return;
     addToCart(product, 1);
     setInCart(true);
     toast.success("Added to cart");
@@ -93,7 +90,7 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
   const handleBuyNow = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (stock < 1 || buying) return;
+    if (buying) return;
     setBuying(true);
     try {
       await buyNow(product, 1);
@@ -165,30 +162,29 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
             type="button"
             variant="outline"
             size="sm"
-            disabled={stock < 1}
             onClick={handleAddToCart}
-            className="h-8 px-2 rounded-lg text-[11px] font-semibold border-border/80 hover:bg-primary/10 hover:text-primary"
+            className="h-8 px-1 sm:px-1.5 gap-1 rounded-lg text-[10px] sm:text-[11px] font-semibold border-border/80 hover:bg-primary/10 hover:text-primary whitespace-nowrap"
           >
             {inCart ? (
               <>
-                <Check className="h-3 w-3 mr-1 shrink-0" />
-                <span className="truncate">Added</span>
+                <Check className="h-3 w-3 shrink-0" />
+                <span>Added</span>
               </>
             ) : (
               <>
-                <ShoppingCart className="h-3 w-3 mr-1 shrink-0" />
-                <span className="truncate">{stock < 1 ? "Sold Out" : "Add to Cart"}</span>
+                <ShoppingCart className="h-3 w-3 shrink-0" />
+                <span>Add to Cart</span>
               </>
             )}
           </Button>
           <Button
             type="button"
             size="sm"
-            disabled={stock < 1 || buying}
+            disabled={buying}
             onClick={handleBuyNow}
-            className="h-8 px-2 rounded-lg text-[11px] font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/90"
+            className="h-8 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/90 whitespace-nowrap"
           >
-            <span className="truncate">{buying ? "..." : "Buy Now"}</span>
+            <span>{buying ? "..." : "Buy Now"}</span>
           </Button>
         </div>
       </div>

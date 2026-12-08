@@ -56,7 +56,7 @@ const Orders = () => {
           return (
             <div key={o.id} className="border rounded-lg p-4">
               <div>
-                <div className="font-semibold">Order #{o.id}</div>
+                <div className="font-semibold" title={o.id}>Order #{String(o.id).slice(0, 8).toUpperCase()}</div>
                 <div className="text-sm text-muted-foreground mt-1">{new Date(o.createdAt || Date.now()).toLocaleString()}</div>
               </div>
               <div className="mt-3 space-y-2">

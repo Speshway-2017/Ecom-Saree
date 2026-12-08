@@ -115,7 +115,7 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
           }
           if (p) {
             const current = Number(p.stock) ?? 0;
-            const newStock = Math.max(0, current - qty);
+            const newStock = current > 0 ? Math.max(1, current - qty) : 0;
             await db.collection("products").updateOne({ id: p.id }, { $set: { stock: newStock } });
           }
         }
@@ -143,7 +143,7 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
           const p = byId.get(String(it.productId));
           if (p) {
             const current = Number(p.stock) ?? 0;
-            p.stock = Math.max(0, current - Number(it.quantity || 1));
+            p.stock = current > 0 ? Math.max(1, current - Number(it.quantity || 1)) : 0;
           }
         }
         setProducts(products);

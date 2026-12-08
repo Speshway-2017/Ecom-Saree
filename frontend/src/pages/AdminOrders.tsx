@@ -168,13 +168,10 @@ const AdminOrders = () => {
   }, [currentPage, totalPages]);
 
   return (
-    <div className="container px-4 py-8">
+    <div className="w-full max-w-full px-4 md:px-6 py-6 md:py-8 overflow-x-hidden">
       <div className="flex flex-col gap-4 mb-6">
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-serif text-2xl md:text-4xl font-bold">Orders</h1>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate("/admin")}>
-            Back to Admin
-          </Button>
         </div>
         <SearchInput
           value={search}
@@ -245,16 +242,17 @@ const AdminOrders = () => {
               </div>
             )}
           </div>
+          <div className="rounded-2xl border border-border/80 bg-card shadow-sm overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[220px]">Order ID</TableHead>
+                <TableHead className="w-[140px]">Order ID</TableHead>
                 <TableHead>Tracking ID</TableHead>
                 <TableHead>User</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>Items</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Manage</TableHead>
+                <TableHead className="text-center">Items</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Manage</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -262,26 +260,29 @@ const AdminOrders = () => {
                 const total = (o.items || []).reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 0)), 0);
                 return (
                   <TableRow key={o.id}>
-                    <TableCell className="font-mono text-sm min-w-[220px] break-all">{o.id}</TableCell>
-                    <TableCell>
+                    <TableCell className="font-mono text-xs max-w-[140px] truncate" title={o.id}>{o.id}</TableCell>
+                    <TableCell className="whitespace-nowrap">
                       {o.trackingId ? (
-                        <span className="font-mono font-semibold">{o.trackingId}</span>
+                        <span className="font-mono text-xs font-semibold">{o.trackingId}</span>
                       ) : (
                         <span className="text-muted-foreground text-xs">N/A</span>
                       )}
                     </TableCell>
-                    <TableCell>{o.user}</TableCell>
-                    <TableCell>{new Date(o.createdAt || Date.now()).toLocaleString()}</TableCell>
-                    <TableCell>{o.items?.length || 0}</TableCell>
-                    <TableCell>₹{total.toLocaleString()}</TableCell>
-                    <TableCell>
-                      <Button variant="outline" asChild><a href={`/order/${o.id}`}>Manage</a></Button>
+                    <TableCell className="max-w-[190px] truncate text-sm" title={o.user}>{o.user}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {new Date(o.createdAt || Date.now()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                    </TableCell>
+                    <TableCell className="text-center text-sm">{o.items?.length || 0}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">₹{total.toLocaleString()}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <Button size="sm" variant="outline" asChild><a href={`/order/${o.id}`}>Manage</a></Button>
                     </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
+          </div>
           {/* secondary card container removed as requested */}
         </div>
       )}

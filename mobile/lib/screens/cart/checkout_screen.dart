@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../home/home_screen.dart';
 import '../../models/cart_item.dart';
 import '../../models/order.dart';
 import '../../providers/auth_provider.dart';
@@ -164,10 +165,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         overrideItems: widget.buyNowItem != null ? [widget.buyNowItem!] : null,
       );
       if (!mounted) return;
+      HomeScreen.pendingTabNotifier.value = 3;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Order placed successfully!')),
       );
-      Navigator.of(context).pop(true);
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

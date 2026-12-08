@@ -364,9 +364,6 @@ const AdminBlogs = () => {
             <Button size="sm" onClick={() => navigate("/admin/blogs")}>
               Blogs
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
-              Overview
-            </Button>
           </div>
         </div>
 

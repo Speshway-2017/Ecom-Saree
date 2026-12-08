@@ -19,6 +19,8 @@ import '../profile/profile_screen.dart';
 import '../wishlist/wishlist_screen.dart';
 
 class HomeScreen extends StatefulWidget {
+  static final ValueNotifier<int?> pendingTabNotifier = ValueNotifier<int?>(null);
+
   final AuthProvider authProvider;
   final CatalogService catalogService;
   final StoreProvider? storeProvider;
@@ -55,10 +57,20 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _feedFuture = widget.catalogService.fetchHomeFeed();
     _storeProvider.init();
+    HomeScreen.pendingTabNotifier.addListener(_onPendingTab);
+  }
+
+  void _onPendingTab() {
+    final next = HomeScreen.pendingTabNotifier.value;
+    if (next != null && mounted) {
+      HomeScreen.pendingTabNotifier.value = null;
+      setState(() => _tabIndex = next);
+    }
   }
 
   @override
   void dispose() {
+    HomeScreen.pendingTabNotifier.removeListener(_onPendingTab);
     _heroController.dispose();
     _categoryScrollController.dispose();
     super.dispose();
@@ -69,7 +81,11 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _feedFuture = next;
     });
-    await Future.wait([next, _storeProvider.syncWithServer()]);
+    try {
+      await Future.wait([next, _storeProvider.syncWithServer()]);
+    } catch (_) {
+      // Errors are surfaced by FutureBuilder UI
+    }
   }
 
   void _openCart() {

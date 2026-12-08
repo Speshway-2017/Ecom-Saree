@@ -104,7 +104,9 @@ const OrderTracking = () => {
     <div className="container px-4 py-8">
       <div className="flex items-center justify-between mb-4 gap-4">
         <div>
-          <h1 className="font-serif text-2xl md:text-3xl font-bold">Order #{order.id}</h1>
+          <h1 className="font-serif text-2xl md:text-3xl font-bold" title={order.id}>
+            Order #{String(order.id).slice(0, 8).toUpperCase()}
+          </h1>
           <div className="text-sm text-muted-foreground mt-1">Each item has its own tracking ID and status below.</div>
         </div>
           <div className="flex items-center gap-3 shrink-0">

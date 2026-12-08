@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { authFetch, getRole, getToken, getEmail, setToken, clearAuth } from "@/lib/auth";
 import { toast } from "@/components/ui/sonner";
-import { X, Plus, Trash2, Eye, EyeOff } from "lucide-react";
+import { X, Plus, Trash2, Eye, EyeOff, Upload } from "lucide-react";
 import { indianStates, stateCities } from "@/data/indianStatesCities";
 import { countryCodes, parseWhatsAppNumber } from "@/data/countryCodes";
 import { isValidPassword, filterPasswordInput, filterEmailInput, isValidEmailFormat, normalizeEmail, EMAIL_MAX_LENGTH } from "@/lib/validation";
@@ -31,6 +31,8 @@ const AdminSettings = () => {
     taxPercent: 0,
   });
   const [loading, setLoading] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
   const [shippingCharge, setShippingCharge] = useState("");
@@ -185,9 +187,6 @@ const AdminSettings = () => {
             <Button variant="outline" size="sm" onClick={() => navigate("/admin/gallery")}>
               Image Gallery
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
-              Overview
-            </Button>
           </div>
         </div>
 
@@ -213,6 +212,84 @@ const AdminSettings = () => {
           <div className="border-t pt-6">
             <h2 className="text-xl font-semibold mb-4">Branding</h2>
             <div className="space-y-4">
+              <div>
+                <Label>Site Logo</Label>
+                <div className="mt-2 flex flex-wrap items-center gap-4">
+                  <div className="h-16 w-16 rounded-xl border bg-[#fbf6ee] overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                    <img
+                      src={settings.logoUrl?.trim() || "/images/savitri-logo.jpg"}
+                      alt="Site Logo Preview"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={logoInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          if (!file.type.startsWith("image/")) {
+                            toast.error("Please select an image file");
+                            return;
+                          }
+                          setUploadingLogo(true);
+                          try {
+                            const fd = new FormData();
+                            fd.append("files", file);
+                            const res = await authFetch("/api/upload", { method: "POST", body: fd });
+                            if (res.ok) {
+                              const data = await res.json();
+                              const url = (data.urls || [])[0];
+                              if (url) {
+                                setSettings((s) => ({ ...s, logoUrl: url }));
+                                toast.success("Logo uploaded. Click Save Settings to apply.");
+                                return;
+                              }
+                            }
+                            toast.error("Failed to upload logo");
+                          } catch {
+                            toast.error("Failed to upload logo");
+                          } finally {
+                            setUploadingLogo(false);
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={uploadingLogo}
+                        onClick={() => logoInputRef.current?.click()}
+                        className="gap-1.5"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadingLogo ? "Uploading..." : "Upload Logo"}
+                      </Button>
+                      {settings.logoUrl?.trim() && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSettings((s) => ({ ...s, logoUrl: "" }))}
+                        >
+                          Reset to Default
+                        </Button>
+                      )}
+                    </div>
+                    <Input
+                      id="logo-url"
+                      value={settings.logoUrl || ""}
+                      onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
+                      placeholder="Or paste logo image URL (https://...)"
+                    />
+                  </div>
+                </div>
+              </div>
               <div>
                 <Label htmlFor="favicon-url">Favicon URL</Label>
                 <Input

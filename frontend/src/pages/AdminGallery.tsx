@@ -187,9 +187,6 @@ const AdminGallery = () => {
             <Button size="sm" onClick={() => navigate("/admin/gallery")}>
               Image Gallery
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/admin")}>
-              Overview
-            </Button>
           </div>
         </div>
 

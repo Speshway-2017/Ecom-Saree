@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell, Mail, Phone, ShieldCheck, Instagram, Facebook, LayoutDashboard, Image as ImageIcon, FileText, Images, Settings as SettingsIcon, Headphones, Users, Boxes, BarChart3, FolderTree } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell, Mail, Phone, ShieldCheck, Instagram, Facebook, LayoutDashboard, Image as ImageIcon, FileText, Images, Settings as SettingsIcon, Headphones, Users, Boxes, BarChart3, FolderTree, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/SearchInput";
@@ -58,7 +58,6 @@ const Layout = ({ children }: LayoutProps) => {
     { to: "/admin/orders", label: "Orders Management", icon: ShoppingBag, badge: adminOrdersCount },
     { to: "/admin?section=customers", label: "Customer Management", icon: Users },
     { to: "/admin?section=inventory", label: "Inventory Management", icon: Boxes },
-    { to: "/admin?section=reports", label: "Sales & Revenue Reports", icon: BarChart3 },
     { to: "/admin/lander-assets", label: "Landing Page Assets", icon: ImageIcon },
     { to: "/admin/support", label: "Support & Blogs", icon: Headphones },
     { to: "/admin/settings", label: "Gallery & Settings", icon: SettingsIcon },
@@ -67,6 +66,7 @@ const Layout = ({ children }: LayoutProps) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
   useEffect(() => {
     if (!authed && role !== "admin") {
@@ -347,7 +347,7 @@ const Layout = ({ children }: LayoutProps) => {
             <Link to="/" className="flex items-center gap-2.5">
               <span className="h-10 w-10 md:h-11 md:w-11 rounded-xl overflow-hidden border border-primary/25 shadow-sm shrink-0 bg-[#fbf6ee] flex items-center justify-center">
                 <img
-                  src="/images/savitri-logo.jpg"
+                  src={settings?.logoUrl?.trim() || "/images/savitri-logo.jpg"}
                   alt={settings?.siteTitle || "Savitri Sarees"}
                   className="h-full w-full object-contain"
                 />
@@ -408,41 +408,18 @@ const Layout = ({ children }: LayoutProps) => {
                     </Button>
                   </Link>
                 )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="md:hidden relative" aria-label="Notifications">
-                      <Bell className="h-5 w-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64 p-2">
-                    <DropdownMenuLabel className="font-serif text-sm">Notifications</DropdownMenuLabel>
-                    <DropdownMenuItem onSelect={() => navigate("/products")} className="flex flex-col items-start gap-0.5 py-2 cursor-pointer">
-                      <span className="text-xs font-semibold">New Saree Arrivals</span>
-                      <span className="text-[11px] text-muted-foreground">Explore the latest handloom &amp; festive sarees.</span>
-                    </DropdownMenuItem>
-                    {authed && (
-                      <DropdownMenuItem onSelect={() => navigate("/account?tab=orders")} className="flex flex-col items-start gap-0.5 py-2 cursor-pointer">
-                        <span className="text-xs font-semibold">Track Your Orders</span>
-                        <span className="text-[11px] text-muted-foreground">View live delivery updates in My Orders.</span>
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden relative"
+                  aria-label="Notifications"
+                  onClick={() => setNotificationsOpen(true)}
+                >
+                  <Bell className="h-5 w-5" />
+                </Button>
               </>
             )}
-            {role === "admin" ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon">
-                    <User className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="p-1">
-                  <DropdownMenuLabel>{getEmail() || "Admin"}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => { clearAuth(); clearCart(); clearWishlist(); navigate("/login"); }}>Logout</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : authed ? (
+            {role === "admin" ? null : authed ? (
               <Link to="/account" className="hidden md:inline-flex" aria-label="My Account">
                 <Button variant="ghost" size="icon">
                   <User className="h-5 w-5" />
@@ -461,8 +438,8 @@ const Layout = ({ children }: LayoutProps) => {
 
       <div className="flex-1 flex min-w-0 w-full">
         {role === "admin" && location.pathname !== "/login" && (
-          <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:justify-between border-r bg-card/95 px-3 py-5 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
-            <div className="space-y-1">
+          <aside className="hidden md:flex md:w-[268px] md:shrink-0 md:flex-col border-r bg-card/95 px-2.5 py-3 sticky top-16 h-[calc(100vh-4rem)] overflow-hidden">
+            <div className="flex-1 flex flex-col justify-between">
               {adminNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = isAdminNavActive(item.to);
@@ -470,7 +447,7 @@ const Layout = ({ children }: LayoutProps) => {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                       active
                         ? "bg-primary/10 text-primary font-semibold"
                         : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
@@ -481,7 +458,7 @@ const Layout = ({ children }: LayoutProps) => {
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.badge && item.badge > 0 ? (
-                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
                         {item.badge > 99 ? "99+" : item.badge}
                       </span>
                     ) : null}
@@ -489,7 +466,7 @@ const Layout = ({ children }: LayoutProps) => {
                 );
               })}
             </div>
-            <div className="pt-4 mt-4 border-t border-border/70">
+            <div className="pt-2 mt-2 border-t border-border/70">
               <button
                 type="button"
                 onClick={() => {
@@ -498,7 +475,7 @@ const Layout = ({ children }: LayoutProps) => {
                   clearWishlist();
                   navigate("/login");
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium text-destructive hover:bg-destructive/10 transition-colors"
               >
                 <LogOut className="h-4 w-4 shrink-0" />
                 <span>Logout</span>
@@ -518,7 +495,7 @@ const Layout = ({ children }: LayoutProps) => {
               <Link to="/" className="inline-flex items-center gap-2.5">
                 <span className="h-10 w-10 rounded-xl overflow-hidden shrink-0 bg-[#fbf6ee] flex items-center justify-center">
                   <img
-                    src="/images/savitri-logo.jpg"
+                    src={settings?.logoUrl?.trim() || "/images/savitri-logo.jpg"}
                     alt={settings?.siteTitle || "Savitri Sarees"}
                     className="h-full w-full object-contain"
                   />
@@ -669,7 +646,7 @@ const Layout = ({ children }: LayoutProps) => {
             </div>
             <div className="inline-flex items-center gap-2 pt-1">
               <img
-                src="/images/savitri-logo.jpg"
+                src={settings?.logoUrl?.trim() || "/images/savitri-logo.jpg"}
                 alt={settings?.siteTitle || "Savitri Sarees"}
                 className="h-6 w-6 rounded-md object-contain"
               />
@@ -683,6 +660,67 @@ const Layout = ({ children }: LayoutProps) => {
           </div>
         </div>
       </footer>
+      )}
+
+      {notificationsOpen && (
+        <div
+          role="dialog"
+          aria-label="Notifications"
+          className="md:hidden fixed inset-0 z-[60] bg-background flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-3 px-4 h-14 border-b bg-card shrink-0">
+            <h2 className="font-serif text-lg font-bold">Notifications</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close notifications"
+              onClick={() => setNotificationsOpen(false)}
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                setNotificationsOpen(false);
+                navigate("/products");
+              }}
+              className="w-full text-left rounded-2xl border bg-card p-4 shadow-sm flex items-start gap-3 hover:border-primary/40 transition-colors"
+            >
+              <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <ShoppingBag className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">New Saree Arrivals</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Explore the latest handloom &amp; festive sarees.
+                </p>
+              </div>
+            </button>
+            {authed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen(false);
+                  navigate("/account?tab=orders");
+                }}
+                className="w-full text-left rounded-2xl border bg-card p-4 shadow-sm flex items-start gap-3 hover:border-primary/40 transition-colors"
+              >
+                <div className="h-10 w-10 rounded-full bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
+                  <Package className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">Track Your Orders</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    View live delivery updates in My Orders.
+                  </p>
+                </div>
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Mobile Floating Cart Button */}
