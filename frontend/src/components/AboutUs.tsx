@@ -1,6 +1,4 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check } from "lucide-react";
 import hero1 from "@/assets/hero-saree-1.jpg";
 
 const stats = [
@@ -119,20 +117,6 @@ const AboutUs = () => {
                 <span>{item}</span>
               </div>
             ))}
-          </div>
-
-          <div className="pt-2 flex flex-wrap gap-3">
-            <Link to="/products">
-              <Button className="rounded-xl px-6 font-semibold gap-2">
-                Explore Sarees
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link to="/pages/contact-us">
-              <Button variant="outline" className="rounded-xl px-6 font-semibold">
-                Contact Us
-              </Button>
-            </Link>
           </div>
         </div>
       </section>

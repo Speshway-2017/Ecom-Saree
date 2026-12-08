@@ -5,11 +5,18 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/store_provider.dart';
+import '../cart/cart_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthProvider authProvider;
+  final StoreProvider? storeProvider;
 
-  const LoginScreen({super.key, required this.authProvider});
+  const LoginScreen({
+    super.key,
+    required this.authProvider,
+    this.storeProvider,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -98,6 +105,70 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _openCart() {
+    final store = widget.storeProvider;
+    if (store == null) {
+      Navigator.of(context).pushReplacementNamed('/home');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CartScreen(
+          storeProvider: store,
+          authProvider: widget.authProvider,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCartFab() {
+    Widget fabWithCount(int count) {
+      return FloatingActionButton(
+        onPressed: _openCart,
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(Icons.shopping_cart_outlined),
+            if (count > 0)
+              Positioned(
+                right: -8,
+                top: -8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.secondary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    count > 99 ? '99+' : '$count',
+                    style: const TextStyle(
+                      color: AppTheme.textDark,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final store = widget.storeProvider;
+    if (store == null) return fabWithCount(0);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => fabWithCount(store.cartCount),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.of(context).padding.top;
@@ -106,6 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppTheme.background,
+        floatingActionButton: _buildCartFab(),
         body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

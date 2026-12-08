@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Heart, ShoppingCart, Check } from "lucide-react";
+import { Heart } from "lucide-react";
 import { Product } from "@/types/product";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,86 +103,78 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
   };
 
   return (
-    <div className="group relative flex flex-col h-full rounded-xl bg-card border border-border/80 p-2 sm:p-3 shadow-sm hover:border-secondary/60 hover:shadow-md transition-all">
+    <div className="group relative flex flex-col h-full rounded-2xl bg-card border border-border/60 overflow-hidden shadow-[0_2px_12px_-4px_rgba(62,20,27,0.06)] hover:border-secondary/60 hover:shadow-[0_12px_28px_-8px_rgba(62,20,27,0.14)] transition-all duration-300">
       <Link
         to={`/product/${encodeURIComponent(productId)}`}
         state={returnTo ? { from: returnTo } : undefined}
         onClick={handleProductClick}
-        className="block"
+        className="block relative overflow-hidden bg-muted/20"
       >
-        <div className={`relative overflow-hidden rounded-lg bg-muted/20 md:bg-card ${compact ? "aspect-[3/4]" : "aspect-square"} mb-2.5 md:mb-3`}>
+        <div className={`relative overflow-hidden ${compact ? "aspect-[3/4]" : "aspect-[4/5]"}`}>
           <img
             src={(product.images?.[0] && !String(product.images?.[0]).startsWith("blob:")) ? product.images![0] : "/placeholder.svg"}
             alt={product.name}
-            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
           />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 via-black/5 to-transparent" />
           {product.discount && (
-            <Badge className="absolute top-2 left-2 md:top-3 md:left-3 rounded-full md:rounded-md text-[10px] font-semibold px-2 py-0.5 md:text-xs md:px-2.5 bg-primary/95 md:bg-primary text-primary-foreground border-0 shadow-sm md:shadow-none">
+            <Badge className="absolute top-2.5 left-2.5 rounded-full text-[10px] font-semibold px-2.5 py-0.5 bg-primary/95 text-primary-foreground border-0 shadow-sm">
               {product.discount}% OFF
             </Badge>
           )}
-          <div className="absolute top-2 right-2 md:top-3 md:right-3 flex flex-col gap-2">
-            <button
-              onClick={handleWishlistToggle}
-              className="cursor-pointer h-7 w-7 sm:h-8 sm:w-8 md:h-auto md:w-auto md:p-1 rounded-full md:rounded-none bg-white/90 md:bg-transparent backdrop-blur-sm md:backdrop-blur-none border border-black/10 md:border-0 shadow-sm md:shadow-none flex items-center justify-center hover:bg-white md:hover:bg-transparent md:hover:opacity-80 transition-all"
-              aria-label="Add to wishlist"
-            >
-              <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5 ${wish ? "text-red-500 fill-red-500" : "text-foreground md:text-white md:drop-shadow-lg"}`} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleWishlistToggle}
+            className="cursor-pointer absolute top-2.5 right-2.5 h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm border border-black/10 shadow-sm flex items-center justify-center hover:bg-white hover:scale-105 transition-all"
+            aria-label="Add to wishlist"
+          >
+            <Heart className={`h-4 w-4 ${wish ? "text-red-500 fill-red-500" : "text-foreground"}`} />
+          </button>
         </div>
       </Link>
 
-      <div className="flex flex-col flex-1 justify-between gap-1.5 px-0.5 md:block md:space-y-2 md:px-0 min-w-0">
-        <Link to={`/product/${encodeURIComponent(productId)}`} className="block min-w-0">
-          {product.category && (
-            <p className="md:hidden text-[10px] uppercase tracking-wider text-muted-foreground truncate mb-0.5">
-              {product.category}
-            </p>
-          )}
-          <h3
-            className={`font-serif ${compact ? "text-sm sm:text-base" : "text-base sm:text-lg md:text-lg"} font-semibold leading-snug capitalize md:normal-case hover:text-primary transition-colors break-words-safe line-clamp-2 min-w-0`}
-            title={product.name}
-          >
-            {product.name}
-          </h3>
-        </Link>
-        
-        <div className="flex items-center gap-2 pt-0.5 md:pt-0">
-          <span className={`${compact ? "text-sm sm:text-base" : "text-base sm:text-lg md:text-lg"} font-bold md:font-semibold text-primary md:text-foreground`}>₹{(Number(product.price) ?? 0).toLocaleString()}</span>
-          {product.originalPrice && (
-            <span className="text-xs sm:text-sm text-muted-foreground line-through">
-              ₹{product.originalPrice.toLocaleString()}
+      <div className="flex flex-col flex-1 justify-between gap-3 p-3.5 min-w-0">
+        <div className="space-y-1 min-w-0">
+          <Link to={`/product/${encodeURIComponent(productId)}`} className="block min-w-0">
+            <h3
+              className={`font-serif ${compact ? "text-sm sm:text-[15px]" : "text-base"} font-semibold leading-snug capitalize hover:text-primary transition-colors break-words-safe line-clamp-1 min-w-0`}
+              title={product.name}
+            >
+              {product.name}
+            </h3>
+          </Link>
+          <div className="flex items-baseline gap-2 pt-0.5">
+            <span className="text-base font-bold text-foreground">
+              ₹{(Number(product.price) ?? 0).toLocaleString()}
             </span>
-          )}
+            {product.originalPrice && (
+              <span className="text-xs text-muted-foreground line-through">
+                ₹{product.originalPrice.toLocaleString()}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 pt-1.5">
+        <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-border/50">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleAddToCart}
-            className="h-8 px-1 sm:px-1.5 gap-1 rounded-lg text-[10px] sm:text-[11px] font-semibold border-border/80 hover:bg-primary/10 hover:text-primary whitespace-nowrap"
+            className={`h-9 px-1.5 gap-1 rounded-xl text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              inCart
+                ? "bg-primary/10 text-primary border-primary/50"
+                : "border-primary/25 bg-background/80 text-primary hover:bg-primary/5 hover:border-primary/50"
+            }`}
           >
-            {inCart ? (
-              <>
-                <Check className="h-3 w-3 shrink-0" />
-                <span>Added</span>
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="h-3 w-3 shrink-0" />
-                <span>Add to Cart</span>
-              </>
-            )}
+            {inCart ? <span>Added</span> : <span>Add to Cart</span>}
           </Button>
           <Button
             type="button"
             size="sm"
             disabled={buying}
             onClick={handleBuyNow}
-            className="h-8 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/90 whitespace-nowrap"
+            className="h-9 px-1.5 rounded-xl text-[10px] sm:text-[11px] font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm whitespace-nowrap"
           >
             <span>{buying ? "..." : "Buy Now"}</span>
           </Button>

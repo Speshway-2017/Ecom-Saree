@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell, Mail, Phone, ShieldCheck, Instagram, Facebook, LayoutDashboard, Image as ImageIcon, FileText, Images, Settings as SettingsIcon, Headphones, Users, Boxes, BarChart3, FolderTree, X } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, LogOut, Home, ShoppingBag, Heart, Package, Bell, Mail, ShieldCheck, Instagram, Facebook, LayoutDashboard, Image as ImageIcon, FileText, Images, Settings as SettingsIcon, Headphones, Users, Boxes, BarChart3, FolderTree, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/SearchInput";
@@ -426,11 +426,22 @@ const Layout = ({ children }: LayoutProps) => {
                 </Button>
               </Link>
             ) : (
-              <Link to="/login" className="hidden md:inline-flex">
-                <Button size="sm" className="rounded-lg px-5 font-semibold">
-                  Login
-                </Button>
-              </Link>
+              <div className="hidden md:inline-flex items-center gap-2">
+                <Link to="/login">
+                  <Button size="sm" className="rounded-lg px-5 font-semibold">
+                    Login
+                  </Button>
+                </Link>
+                <Link to="/register">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-lg px-5 font-semibold border-primary/40 text-primary hover:bg-primary/5"
+                  >
+                    Register
+                  </Button>
+                </Link>
+              </div>
             )}
           </div>
         </div>
@@ -486,7 +497,7 @@ const Layout = ({ children }: LayoutProps) => {
         <main className="flex-1 overflow-x-hidden min-w-0 w-full">{children}</main>
       </div>
 
-      {location.pathname !== "/login" && !location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (
+      {location.pathname !== "/login" && location.pathname !== "/register" && !location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (
       <footer className="hidden md:block border-t bg-card">
         <div className="container max-w-6xl mx-auto px-4 pt-12 pb-8">
           <div className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1fr] gap-10 pb-10">
@@ -606,44 +617,8 @@ const Layout = ({ children }: LayoutProps) => {
             </div>
           </div>
 
-          {/* Support Banner */}
-          <div className="rounded-xl border border-border/80 bg-background/70 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground">
-                Need Immediate Order Support?
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Our saree concierge assistance is available Mon–Sat, 10 AM – 7 PM across India.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href="mailto:savitrisareemandir@gmail.com"
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:border-secondary/60 transition-colors"
-              >
-                <Mail className="h-3.5 w-3.5 text-secondary" />
-                <span>savitrisareemandir@gmail.com</span>
-              </a>
-              <a
-                href="tel:+919876543210"
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:border-secondary/60 transition-colors"
-              >
-                <Phone className="h-3.5 w-3.5 text-secondary" />
-                <span>+91 98765 43210</span>
-              </a>
-            </div>
-          </div>
-
           {/* Bottom Centered Brand & Copyright */}
-          <div className="mt-8 pt-6 border-t border-border/70 flex flex-col items-center text-center gap-3">
-            <div className="flex items-center gap-6 text-[11px] text-muted-foreground">
-              <Link to="/pages/terms-conditions" className="hover:text-foreground transition-colors">
-                Terms of Service
-              </Link>
-              <Link to="/pages/privacy-policy" className="hover:text-foreground transition-colors">
-                Privacy Policy
-              </Link>
-            </div>
+          <div className="pt-6 border-t border-border/70 flex flex-col items-center text-center gap-3">
             <div className="inline-flex items-center gap-2 pt-1">
               <img
                 src={settings?.logoUrl?.trim() || "/images/savitri-logo.jpg"}

@@ -78,7 +78,10 @@ class _SavitriSareeAppState extends State<SavitriSareeApp> {
       routes: {
         '/': (_) => SplashScreen(authProvider: _authProvider),
         '/onboarding': (_) => OnboardingScreen(authProvider: _authProvider),
-        '/login': (_) => LoginScreen(authProvider: _authProvider),
+        '/login': (_) => LoginScreen(
+              authProvider: _authProvider,
+              storeProvider: _storeProvider,
+            ),
         '/register': (_) => RegisterScreen(authProvider: _authProvider),
         '/forgot-password': (_) =>
             ForgotPasswordScreen(authProvider: _authProvider),

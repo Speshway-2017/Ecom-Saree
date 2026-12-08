@@ -85,37 +85,39 @@ const Register = () => {
   };
 
   return (
-    <div className="container px-4 py-8">
-      <div className="max-w-md mx-auto bg-card rounded-lg p-6 space-y-4">
-        <h1 className="font-serif text-3xl font-bold">Register</h1>
-        {error && <p className="text-destructive">{error}</p>}
-        <div>
-          <Label htmlFor="firstName">First Name <span className="text-destructive">*</span></Label>
-          <Input
-            id="firstName"
-            value={firstName}
-            onChange={(e) => {
-              const filtered = filterNameFieldInput(e.target.value);
-              setFirstName(filtered);
-            }}
-            placeholder="First Name"
-            className={fieldErrors.firstName ? "border-red-500" : ""}
-          />
-          {fieldErrors.firstName && <p className="text-sm text-destructive mt-1">{fieldErrors.firstName}</p>}
-        </div>
-        <div>
-          <Label htmlFor="lastName">Last Name <span className="text-destructive">*</span></Label>
-          <Input
-            id="lastName"
-            value={lastName}
-            onChange={(e) => {
-              const filtered = filterNameFieldInput(e.target.value);
-              setLastName(filtered);
-            }}
-            placeholder="Last Name"
-            className={fieldErrors.lastName ? "border-red-500" : ""}
-          />
-          {fieldErrors.lastName && <p className="text-sm text-destructive mt-1">{fieldErrors.lastName}</p>}
+    <div className="container px-4 py-4 md:min-h-[calc(100vh-4rem)] md:flex md:items-center md:justify-center">
+      <div className="w-full max-w-md mx-auto bg-card rounded-xl border border-border/60 shadow-sm p-5 space-y-3">
+        <h1 className="font-serif text-2xl font-bold">Register</h1>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="firstName">First Name <span className="text-destructive">*</span></Label>
+            <Input
+              id="firstName"
+              value={firstName}
+              onChange={(e) => {
+                const filtered = filterNameFieldInput(e.target.value);
+                setFirstName(filtered);
+              }}
+              placeholder="First Name"
+              className={fieldErrors.firstName ? "border-red-500" : ""}
+            />
+            {fieldErrors.firstName && <p className="text-xs text-destructive mt-1">{fieldErrors.firstName}</p>}
+          </div>
+          <div>
+            <Label htmlFor="lastName">Last Name <span className="text-destructive">*</span></Label>
+            <Input
+              id="lastName"
+              value={lastName}
+              onChange={(e) => {
+                const filtered = filterNameFieldInput(e.target.value);
+                setLastName(filtered);
+              }}
+              placeholder="Last Name"
+              className={fieldErrors.lastName ? "border-red-500" : ""}
+            />
+            {fieldErrors.lastName && <p className="text-xs text-destructive mt-1">{fieldErrors.lastName}</p>}
+          </div>
         </div>
         <div>
           <Label htmlFor="email">Email <span className="text-destructive">*</span></Label>

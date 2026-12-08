@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import HeroCarousel from "@/components/HeroCarousel";
 import ProductCard from "@/components/ProductCard";
 import { categories, leninSubcategories } from "@/data/products";
@@ -44,14 +44,17 @@ const Home = () => {
 
       {/* Featured Products */}
       {featured.length > 0 && (
-        <section className="py-6 md:py-16">
+        <section className="py-6 md:py-9">
           <div className="container px-4">
             <div className="flex items-center justify-between mb-4 md:mb-8">
               <h2 className="font-serif text-2xl md:text-4xl font-bold">
                 Featured Collection
               </h2>
-              <Link to="/products">
-                <Button variant="outline" size="sm" className="md:size-default">View All</Button>
+              <Link to="/products" className="group">
+                <Button variant="ghost" size="sm" className="md:size-default gap-1.5 px-2.5 font-semibold text-primary hover:bg-primary/5 hover:text-primary">
+                  <span>View All</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Button>
               </Link>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
@@ -66,7 +69,7 @@ const Home = () => {
       )}
 
       {banners.length > 0 && (
-        <section className="py-4 md:py-12 px-4 md:px-0 w-full md:w-screen md:ml-[calc(-50vw+50%)] md:mr-[calc(-50vw+50%)]">
+        <section className="py-3 md:py-5 px-4 md:px-0 w-full md:w-screen md:ml-[calc(-50vw+50%)] md:mr-[calc(-50vw+50%)]">
           <div className="w-full md:aspect-[16/5] md:min-h-[200px] overflow-hidden rounded-xl md:rounded-none shadow-sm md:shadow-none bg-background">
             <img
               src={banners[0]}
@@ -78,12 +81,15 @@ const Home = () => {
       )}
 
       {bestsellers.length > 0 && (
-        <section className="py-6 md:py-16">
+        <section className="py-6 md:py-9">
           <div className="container px-4">
             <div className="flex items-center justify-between mb-4 md:mb-8">
               <h2 className="font-serif text-2xl md:text-4xl font-bold">Bestsellers</h2>
-              <Link to="/products?category=bestsellers">
-                <Button variant="outline" size="sm" className="md:size-default">View All</Button>
+              <Link to="/products?category=bestsellers" className="group">
+                <Button variant="ghost" size="sm" className="md:size-default gap-1.5 px-2.5 font-semibold text-primary hover:bg-primary/5 hover:text-primary">
+                  <span>View All</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Button>
               </Link>
             </div>
             {(() => {
@@ -93,37 +99,15 @@ const Home = () => {
                   {/* Mobile: horizontal slider like category tiles */}
                   <div className="md:hidden relative">
                     <div
-                      className="overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory scrollbar-hide flex gap-3 pl-4 pr-4"
+                      className="overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory scrollbar-hide flex gap-3"
                       ref={bestsellersScrollRef}
                     >
                       {display.map((product) => (
-                        <div key={product.id} className="snap-start shrink-0 w-[calc(50%-6px)] min-w-[140px]">
+                        <div key={product.id} className="snap-start shrink-0 w-[calc(50%-6px)] min-w-0">
                           <ProductCard product={product} compact />
                         </div>
                       ))}
                     </div>
-                    {display.length > 1 && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 z-10 h-9 w-9 rounded-full bg-background/90 shadow-md border"
-                          onClick={() => bestsellersScrollRef.current?.scrollBy({ left: -bestsellersScrollRef.current.clientWidth, behavior: "smooth" })}
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 z-10 h-9 w-9 rounded-full bg-background/90 shadow-md border"
-                          onClick={() => bestsellersScrollRef.current?.scrollBy({ left: bestsellersScrollRef.current.clientWidth, behavior: "smooth" })}
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
-                      </>
-                    )}
                   </div>
 
                   {/* Desktop/tablet: keep grid */}
@@ -140,19 +124,19 @@ const Home = () => {
       )}
 
       {/* Editorial Section - Desktop (original website) */}
-      <section className="hidden md:block py-16 bg-primary text-primary-foreground">
+      <section className="hidden md:block py-12 bg-gradient-to-b from-[#FAF5EC] via-[#F5EDE0] to-[#FAF5EC] border-y border-border/60 text-foreground">
         <div className="container px-4">
           <div className="max-w-3xl mx-auto text-center space-y-6">
-            <h2 className="font-serif text-4xl font-bold">
+            <h2 className="font-serif text-4xl font-bold text-primary">
               Crafted with Tradition
             </h2>
-            <p className="text-lg opacity-90">
+            <p className="text-lg text-muted-foreground leading-relaxed">
               Each saree in our collection is a masterpiece, handwoven by skilled artisans
               using time-honored techniques passed down through generations. Experience the
               perfect blend of heritage and contemporary elegance.
             </p>
             <Link to="/pages/about-us">
-              <Button size="lg" variant="secondary" className="mt-4">
+              <Button size="lg" className="mt-4 rounded-xl px-7 font-semibold">
                 Learn Our Story
               </Button>
             </Link>
@@ -177,7 +161,7 @@ function CategoryTilesSection() {
   if (!tiles.length) return null;
   const displayTiles = tiles.slice(0, 6);
   return (
-    <section className="py-6 md:py-16 bg-background">
+    <section className="py-6 md:py-9 bg-background">
       <div className="container px-0 md:px-4">
         <div className="flex items-center justify-between mb-4 md:mb-8 px-4 md:px-0">
           <h2 className="font-serif text-2xl md:text-4xl font-bold">Shop by Category</h2>
@@ -217,17 +201,22 @@ function CategoryTilesSection() {
                 to={`/products?category=${encodeURIComponent(t.category.toLowerCase())}`}
                 className="group block w-[calc(50%-6px)] shrink-0 snap-start min-w-0"
               >
-                <div className="rounded-xl overflow-hidden border border-border/60 bg-card shadow-sm min-w-0">
+                <div className="relative rounded-2xl overflow-hidden border border-border/60 hover:border-secondary/60 bg-card shadow-sm transition-all duration-300 min-w-0">
                   <div className="aspect-[3/4] w-full bg-muted/20 overflow-hidden">
                     <img
                       src={t.image || "/placeholder.svg"}
                       alt={t.category}
-                      className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                     />
                   </div>
-                  <div className="p-2.5 min-w-0 text-center">
-                    <div className="text-sm font-serif font-semibold truncate">
-                      {t.category}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1A0A0D]/90 via-[#1A0A0D]/25 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 p-3 min-w-0">
+                    <div className="w-5 h-0.5 bg-secondary mb-1.5 rounded-full" />
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-serif text-sm font-semibold text-white truncate">
+                        {t.category}
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 text-secondary shrink-0 transition-transform duration-300 group-hover:translate-x-0.5" />
                     </div>
                   </div>
                 </div>
@@ -237,17 +226,24 @@ function CategoryTilesSection() {
         </div>
         <div className="hidden md:grid grid-cols-6 gap-4">
           {displayTiles.map((t) => (
-            <Link key={t.category} to={`/products?category=${encodeURIComponent(t.category.toLowerCase())}`} className="group">
-              <div className="rounded-lg overflow-hidden border bg-card min-w-0">
-                <div className="aspect-[2/3] w-full bg-background">
+            <Link key={t.category} to={`/products?category=${encodeURIComponent(t.category.toLowerCase())}`} className="group block min-w-0">
+              <div className="relative rounded-2xl overflow-hidden border border-border/60 hover:border-secondary/60 bg-card shadow-sm hover:shadow-md transition-all duration-300 min-w-0">
+                <div className="aspect-[3/4] w-full bg-muted/20 overflow-hidden">
                   <img
                     src={t.image || "/placeholder.svg"}
                     alt={t.category}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
-                <div className="p-2 min-w-0">
-                  <div className="text-sm font-semibold truncate">{t.category}</div>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1A0A0D]/90 via-[#1A0A0D]/25 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 p-3.5 min-w-0">
+                  <div className="w-5 h-0.5 bg-secondary mb-1.5 rounded-full transition-all duration-300 group-hover:w-8" />
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-serif text-base font-semibold text-white truncate">
+                      {t.category}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-secondary shrink-0 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  </div>
                 </div>
               </div>
             </Link>

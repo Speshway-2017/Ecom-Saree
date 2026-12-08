@@ -222,14 +222,14 @@ const HeroCarousel = () => {
             {(headingEnabled && title) || (subtitleEnabled && subtitle) || (buttonEnabled && buttonLabel) ? (
               <div className="absolute inset-0 flex items-end pb-10 md:items-end md:pb-20 md:pt-0 pointer-events-none z-10">
                 <div className="container px-4 pointer-events-none">
-                  <div className="max-w-2xl space-y-2 md:space-y-4 text-white pointer-events-none">
+                  <div className="max-w-xl space-y-2 md:space-y-3 text-white pointer-events-none">
                     {headingEnabled && title && (
-                      <h1 className="font-serif text-3xl sm:text-4xl md:text-6xl font-bold leading-tight pointer-events-none">
+                      <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold leading-tight pointer-events-none">
                         {title}
                       </h1>
                     )}
                     {subtitleEnabled && subtitle && (
-                      <p className="text-sm sm:text-base md:text-2xl text-white/90 line-clamp-2 pointer-events-none">
+                      <p className="text-sm sm:text-base md:text-lg text-white/90 line-clamp-2 pointer-events-none">
                         {subtitle}
                       </p>
                     )}
