@@ -1,13 +1,20 @@
 import express from "express";
 
+const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
+
 function isAllowedDownloadUrl(urlString) {
   try {
     const u = new URL(urlString);
-    const host = u.hostname || "";
-    const pathname = u.pathname || "";
-    if (host === "res.cloudinary.com" || host.endsWith(".cloudinary.com") || host === "cloudinary.com") return true;
-    if (pathname.startsWith("/uploads/")) return true;
-    if (host === "localhost" || host.endsWith(".localhost")) return true;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = (u.hostname || "").toLowerCase();
+    if (host === "res.cloudinary.com" || host.endsWith(".cloudinary.com")) return true;
+    const publicBase = (process.env.PUBLIC_BASE_URL || "").trim();
+    if (publicBase) {
+      try {
+        const publicHost = (new URL(publicBase).hostname || "").toLowerCase();
+        if (publicHost && host === publicHost) return true;
+      } catch {}
+    }
     return false;
   } catch {
     return false;
@@ -186,7 +193,10 @@ export default function register({
       res.json(gallery);
     } catch (e) {
       console.error("Gallery error:", e);
-      res.status(500).json({ error: "Failed to fetch gallery", detail: String(e?.message || e) });
+      res.status(500).json({
+        error: "Failed to fetch gallery",
+        ...(process.env.NODE_ENV === "production" ? {} : { detail: String(e?.message || e) }),
+      });
     }
   });
 
@@ -200,10 +210,26 @@ export default function register({
       if (!isAllowedDownloadUrl(imageUrl)) {
         return res.status(400).json({ error: "URL not allowed for download" });
       }
-      const response = await fetch(imageUrl, { method: "GET" });
+      const response = await fetch(imageUrl, { method: "GET", redirect: "error" });
       if (!response.ok) {
         return res.status(response.status).json({ error: "Failed to fetch image from source" });
       }
+      const contentLength = Number(response.headers.get("content-length") || 0);
+      if (contentLength > MAX_DOWNLOAD_BYTES) {
+        return res.status(413).json({ error: "Image exceeds maximum allowed size" });
+      }
+      const chunks = [];
+      let totalBytes = 0;
+      if (response.body) {
+        for await (const chunk of response.body) {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_DOWNLOAD_BYTES) {
+            return res.status(413).json({ error: "Image exceeds maximum allowed size" });
+          }
+          chunks.push(chunk);
+        }
+      }
+      const buffer = Buffer.concat(chunks);
       const contentType = response.headers.get("content-type") || "application/octet-stream";
       const contentDisposition = response.headers.get("content-disposition");
       let filename = "image.jpg";
@@ -220,11 +246,13 @@ export default function register({
       const safeName = (filename || "image.jpg").replace(/[^a-zA-Z0-9._-]/g, "_");
       res.setHeader("Content-Type", contentType);
       res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
-      const buffer = Buffer.from(await response.arrayBuffer());
       res.send(buffer);
     } catch (e) {
       console.error("Gallery download error:", e);
-      res.status(500).json({ error: "Failed to download image", detail: String(e?.message || e) });
+      res.status(500).json({
+        error: "Failed to download image",
+        ...(process.env.NODE_ENV === "production" ? {} : { detail: String(e?.message || e) }),
+      });
     }
   });
 

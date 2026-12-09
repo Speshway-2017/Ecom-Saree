@@ -54,8 +54,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getBan
   router.delete("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      const queryUrl = (req.query?.url || "").toString();
-      const url = body.url || queryUrl;
+      const queryUrl = typeof req.query?.url === "string" ? req.query.url : "";
+      const bodyUrl = typeof body.url === "string" ? body.url : "";
+      const url = bodyUrl || queryUrl;
       if (!url) return res.status(400).json({ error: "URL required" });
       const db = getDb();
       if (db) {

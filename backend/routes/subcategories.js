@@ -5,7 +5,7 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSub
 
   router.get("/", async (req, res) => {
     try {
-      const category = req.query?.category;
+      const category = typeof req.query?.category === "string" ? req.query.category : "";
       const db = getDb();
       if (db) {
         const query = category ? { category } : {};
@@ -33,7 +33,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSub
   router.post("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const { category, name } = req.body || {};
-      if (!category || !name) return res.status(400).json({ error: "Category and name required" });
+      if (typeof category !== "string" || !category || typeof name !== "string" || !name) {
+        return res.status(400).json({ error: "Category and name required" });
+      }
       if (!validSubcategoryName(name)) return res.status(400).json({ error: "Subcategory name must be letters, numbers and spaces only, max 50 characters" });
       const trimmedName = name.trim();
       const db = getDb();
@@ -58,7 +60,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSub
   router.put("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const { category, oldName, newName } = req.body || {};
-      if (!category || !oldName || !newName) return res.status(400).json({ error: "Category, oldName and newName required" });
+      if (typeof category !== "string" || !category || typeof oldName !== "string" || !oldName || typeof newName !== "string" || !newName) {
+        return res.status(400).json({ error: "Category, oldName and newName required" });
+      }
       if (!validSubcategoryName(newName)) return res.status(400).json({ error: "Subcategory name must be letters, numbers and spaces only, max 50 characters" });
       const trimmedNewName = newName.trim();
       const db = getDb();
@@ -98,10 +102,12 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSub
   router.delete("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      const queryName = (req.query?.name || "").toString();
-      const queryCategory = (req.query?.category || "").toString();
-      const name = body.name || queryName;
-      const category = body.category || queryCategory;
+      const queryName = typeof req.query?.name === "string" ? req.query.name : "";
+      const queryCategory = typeof req.query?.category === "string" ? req.query.category : "";
+      const bodyName = typeof body.name === "string" ? body.name : "";
+      const bodyCategory = typeof body.category === "string" ? body.category : "";
+      const name = bodyName || queryName;
+      const category = bodyCategory || queryCategory;
       if (!category || !name) return res.status(400).json({ error: "Category and name required" });
       const db = getDb();
       if (db) {

@@ -1,5 +1,8 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import hpp from "hpp";
 import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
@@ -35,7 +38,16 @@ import registerNotifications from "./routes/notifications.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.join(__dirname, ".env") });
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET environment variable must be set in production");
+}
+const RESOLVED_JWT_SECRET = JWT_SECRET || "dev-secret";
+
 const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 // CORS Configuration
 const defaultOrigins = [
   (process.env.FRONTEND_URL || "http://localhost:8080").replace(/\/+$/, ""),
@@ -45,7 +57,8 @@ const defaultOrigins = [
   "https://www.ecom.speshwayhrms.com",
   "https://ecomb.speshwayhrms.com",
   "https://www.ecomb.speshwayhrms.com",
-  "https://saree.speshway.site"
+  "https://saree.speshway.site",
+  "https://www.saree.speshway.site"
 ];
 
 const normalizeOrigin = (o) => (o || "").replace(/\/+$/, "");
@@ -71,8 +84,12 @@ app.use(cors({
     // In development, allow all local network IPs
     if (process.env.NODE_ENV !== "production") {
       // Allow localhost and local network IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x)
-      if (origin.includes("localhost") || 
-          origin.includes("127.0.0.1") ||
+      let isLocalhost = false;
+      try {
+        const parsed = new URL(origin);
+        isLocalhost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      } catch {}
+      if (isLocalhost ||
           /^http:\/\/192\.168\.\d+\.\d+:\d+$/.test(origin) ||
           /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/.test(origin) ||
           /^http:\/\/172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+:\d+$/.test(origin)) {
@@ -102,8 +119,51 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
-app.use(express.json());
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use(express.json({ limit: "1mb" }));
+app.use(hpp());
+
+function stripDollarKeys(obj) {
+  if (!obj || typeof obj !== "object") return;
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i++) {
+      stripDollarKeys(obj[i]);
+    }
+    return;
+  }
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith("$")) {
+      delete obj[key];
+    } else {
+      stripDollarKeys(obj[key]);
+    }
+  }
+}
+
+function sanitizeMongoInput(req, res, next) {
+  if (req.body) stripDollarKeys(req.body);
+  if (req.query) stripDollarKeys(req.query);
+  if (req.params) stripDollarKeys(req.params);
+  next();
+}
+
+app.use(sanitizeMongoInput);
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api", apiLimiter);
+
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), {
+    setHeaders: (res) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    },
+  })
+);
 
 const dataPath = path.join(__dirname, "data", "products.json");
 let products = [];
@@ -580,7 +640,22 @@ if (hasCloudinary) {
 }
 const uploadDir = path.join(__dirname, "uploads");
 try { fs.mkdirSync(uploadDir, { recursive: true }); } catch {}
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
+
 const upload = multer({
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_IMAGE_MIME_TYPES.has(file?.mimetype)) {
+      return cb(null, true);
+    }
+    return cb(new Error("Only JPEG, PNG, WebP, GIF, and AVIF images are allowed"));
+  },
   storage: hasCloudinary
     ? multer.memoryStorage()
     : multer.diskStorage({
@@ -608,7 +683,7 @@ function uploadBufferToCloudinary(buffer, filename, mimetype, folder = "ecom-sar
       {
         folder,
         public_id: publicId,
-        resource_type: "auto",
+        resource_type: "image",
       },
       (err, result) => {
         if (err || !result?.secure_url) {
@@ -626,8 +701,7 @@ app.get("/api/health", (req, res) => {
 });
 
 function signToken(user) {
-  const secret = process.env.JWT_SECRET || "dev-secret";
-  return jwt.sign({ id: user._id?.toString(), email: user.email, role: user.role || "user" }, secret, {
+  return jwt.sign({ id: user._id?.toString(), email: user.email, role: user.role || "user" }, RESOLVED_JWT_SECRET, {
     expiresIn: "7d",
   });
 }
@@ -637,8 +711,7 @@ function authMiddleware(req, res, next) {
     const auth = req.headers.authorization || "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
     if (!token) return res.status(401).json({ error: "Unauthorized" });
-    const secret = process.env.JWT_SECRET || "dev-secret";
-    const payload = jwt.verify(token, secret);
+    const payload = jwt.verify(token, RESOLVED_JWT_SECRET);
     req.user = payload;
     next();
   } catch (e) {
@@ -807,7 +880,7 @@ initDb().finally(() => {
     });
     registerNotifications({
       app,
-      jwtSecret: process.env.JWT_SECRET || "dev-secret",
+      jwtSecret: RESOLVED_JWT_SECRET,
     });
     registerWishlist({
       app,

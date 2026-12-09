@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiBase } from "@/lib/auth";
+import { sanitizeUrl } from "@/lib/utils";
 import { normalizeEmail, isValidEmailFormat, filterEmailInput } from "@/lib/validation";
 import { toast } from "@/components/ui/sonner";
 
@@ -61,7 +62,7 @@ const ForgotPassword = () => {
               <p className="text-muted-foreground">
                 Password reset emails are not configured on this server. Use the link below to reset your password (valid 1 hour).
               </p>
-              <a href={resetLink} className="block">
+              <a href={sanitizeUrl(resetLink)} className="block">
                 <Button className="w-full">Reset Password (use this link)</Button>
               </a>
               <p className="text-xs text-muted-foreground">

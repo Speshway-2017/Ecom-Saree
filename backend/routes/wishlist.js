@@ -37,7 +37,7 @@ export default function register({ app, getDb, authMiddleware, getWishlists, set
   router.post("/", authMiddleware, async (req, res) => {
     try {
       const { productId } = req.body || {};
-      if (!productId) return res.status(400).json({ error: "Product ID required" });
+      if (typeof productId !== "string" || !productId) return res.status(400).json({ error: "Product ID required" });
       const db = getDb();
       if (db) {
         const exists = await db.collection("wishlist").findOne({ user: req.user.email, productId });

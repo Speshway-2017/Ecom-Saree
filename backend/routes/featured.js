@@ -25,7 +25,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getFea
     try {
       const { id, ids } = req.body || {};
       // Support both single id and array of ids
-      const productIds = ids || (id ? [id] : []);
+      const productIds = Array.isArray(ids)
+        ? ids.filter((x) => typeof x === "string" && x)
+        : (typeof id === "string" && id ? [id] : []);
       if (!productIds.length) return res.status(400).json({ error: "Product ID(s) required" });
       const db = getDb();
       if (db) {
@@ -47,8 +49,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getFea
   router.delete("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      const queryId = (req.query?.id || "").toString();
-      const id = body.id || queryId;
+      const queryId = typeof req.query?.id === "string" ? req.query.id : "";
+      const bodyId = typeof body.id === "string" ? body.id : "";
+      const id = bodyId || queryId;
       if (!id) return res.status(400).json({ error: "Product ID required" });
       const db = getDb();
       if (db) {

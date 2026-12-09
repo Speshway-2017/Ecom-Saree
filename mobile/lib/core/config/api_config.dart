@@ -12,11 +12,10 @@ class ApiConfig {
   ApiConfig._();
 
   static const String _storageKey = 'server_base_url';
+  static const String _productionBaseUrl = 'https://ecomb.speshwayhrms.com';
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const List<String> _fallbackCandidates = [
-    'http://localhost:3001',
-    'http://192.168.1.6:3001',
-    'http://10.0.2.2:3001',
+    _productionBaseUrl,
   ];
 
   static String? _savedBaseUrl;
@@ -32,13 +31,17 @@ class ApiConfig {
     }
   }
 
-  /// Normalizes a user-entered server URL (trims whitespace, adds `http://` if
-  /// no scheme is present, and strips trailing slashes).
+  /// Normalizes a user-entered server URL (trims whitespace, adds `https://` if
+  /// no scheme is present—or `http://` for local/LAN hosts—and strips trailing slashes).
   static String normalizeUrl(String raw) {
     var value = raw.trim();
     if (value.isEmpty) return '';
     if (!value.startsWith('http://') && !value.startsWith('https://')) {
-      value = 'http://$value';
+      final isLocal = value.startsWith('localhost') ||
+          value.startsWith('127.0.0.1') ||
+          value.startsWith('10.0.2.2') ||
+          value.startsWith('192.168.');
+      value = isLocal ? 'http://$value' : 'https://$value';
     }
     while (value.endsWith('/')) {
       value = value.substring(0, value.length - 1);
@@ -51,7 +54,7 @@ class ApiConfig {
     if (_envBaseUrl.isNotEmpty) {
       return normalizeUrl(_envBaseUrl);
     }
-    return 'http://localhost:3001';
+    return _productionBaseUrl;
   }
 
   /// Currently active server base URL.

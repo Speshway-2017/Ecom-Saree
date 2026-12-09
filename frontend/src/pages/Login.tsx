@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login, getRole } from "@/lib/auth";
+import { isSafeRelativePath } from "@/lib/utils";
 import { normalizeEmail, isValidEmailFormat, filterEmailInput, filterPasswordInput } from "@/lib/validation";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import heroSaree from "@/assets/hero-saree-1.jpg";
@@ -34,7 +35,7 @@ const Login = () => {
       const params = new URLSearchParams(location.search);
       const redirect = params.get("redirect");
       if (role === "admin") navigate("/admin", { replace: true });
-      else if (redirect) navigate(redirect);
+      else if (isSafeRelativePath(redirect)) navigate(redirect!);
       else navigate("/");
     } catch (e) {
       if (e instanceof TypeError) {

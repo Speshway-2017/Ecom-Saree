@@ -4,6 +4,7 @@ import { Heart, Share2, ShoppingCart, ChevronLeft, ChevronRight, Loader2, Check,
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProduct, getProducts } from "@/lib/api";
 import { apiBase, authFetch, getToken } from "@/lib/auth";
+import { sanitizeUrl } from "@/lib/utils";
 import type { Product, Review } from "@/types/product";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -586,11 +587,20 @@ const ProductDetail = () => {
               <div>
                 <h3 className="font-semibold mb-2 text-sm">Color</h3>
                 <div className="flex gap-2">
-                  {product.colorLinks.map((c) => (
-                    <a key={c.image + c.url} href={c.url} className="w-10 h-10 rounded-md overflow-hidden border bg-card flex items-center justify-center">
-                      <img src={c.image || "/placeholder.svg"} alt="color" className="w-full h-full object-cover" />
-                    </a>
-                  ))}
+                  {product.colorLinks.map((c) => {
+                    const safeUrl = sanitizeUrl(c.url);
+                    const isExternal = /^https?:\/\//i.test(safeUrl);
+                    return (
+                      <a
+                        key={c.image + c.url}
+                        href={safeUrl}
+                        {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                        className="w-10 h-10 rounded-md overflow-hidden border bg-card flex items-center justify-center"
+                      >
+                        <img src={c.image || "/placeholder.svg"} alt="color" className="w-full h-full object-cover" />
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             )}

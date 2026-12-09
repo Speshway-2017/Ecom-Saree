@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { apiBase } from "@/lib/auth";
+import { isSafeRelativePath, sanitizeUrl } from "@/lib/utils";
 import hero1 from "@/assets/hero-saree-1.jpg";
 import hero2 from "@/assets/hero-saree-2.jpg";
 import hero3 from "@/assets/hero-saree-3.jpg";
@@ -242,9 +243,12 @@ const HeroCarousel = () => {
                             e.preventDefault();
                             e.stopPropagation();
                             if (/^https?:\/\//.test(buttonLink)) {
-                              window.location.href = buttonLink;
-                            } else {
+                              const safeUrl = sanitizeUrl(buttonLink);
+                              if (safeUrl !== "#") window.location.href = safeUrl;
+                            } else if (isSafeRelativePath(buttonLink)) {
                               navigate(buttonLink);
+                            } else {
+                              navigate("/products");
                             }
                           }}
                           onMouseDown={(e) => {

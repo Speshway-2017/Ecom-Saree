@@ -368,7 +368,10 @@ const AdminAboutUs = () => {
               </Button>
               <Button 
                 variant="outline" 
-                onClick={() => window.open("/pages/about-us", "_blank")}
+                onClick={() => {
+                  const w = window.open("/pages/about-us", "_blank", "noopener,noreferrer");
+                  if (w) w.opener = null;
+                }}
               >
                 Preview Page
               </Button>

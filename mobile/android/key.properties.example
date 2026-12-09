@@ -1,0 +1,5 @@
+# Copy this file to key.properties (which is gitignored) and fill in your release keystore details.
+storePassword=CHANGE_ME_STORE_PASSWORD
+keyPassword=CHANGE_ME_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

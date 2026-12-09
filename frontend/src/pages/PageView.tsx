@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import DOMPurify from "dompurify";
 import { apiBase } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -70,7 +71,7 @@ const PageView = () => {
             <h1 className="font-serif text-3xl md:text-4xl font-bold mb-6">{page.title}</h1>
             <div 
               className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:text-primary prose-p:text-muted-foreground prose-a:text-primary prose-strong:text-foreground"
-              dangerouslySetInnerHTML={{ __html: page.content || "<p>No content available.</p>" }}
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(page.content || "<p>No content available.</p>") }}
             />
           </>
         )}

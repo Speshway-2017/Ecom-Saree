@@ -36,7 +36,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, upload
       const urls = await processUploadedFiles(req.files);
       res.json({ urls });
     } catch (e) {
-      res.status(500).json({ error: "Upload failed", detail: String(e?.message || e) });
+      res.status(500).json({
+        error: "Upload failed",
+        ...(process.env.NODE_ENV === "production" ? {} : { detail: String(e?.message || e) }),
+      });
     }
   });
 
@@ -69,7 +72,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, upload
       res.json({ urls });
     } catch (e) {
       console.error("Upload route error", e);
-      res.status(500).json({ error: "Upload failed", detail: String(e?.message || e) });
+      res.status(500).json({
+        error: "Upload failed",
+        ...(process.env.NODE_ENV === "production" ? {} : { detail: String(e?.message || e) }),
+      });
     }
   });
 

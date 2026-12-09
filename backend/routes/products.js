@@ -188,7 +188,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getPro
 
   router.post("/", authMiddleware, adminOnly, async (req, res) => {
     try {
-      const product = req.body || {};
+      const rawProduct = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const product = Object.fromEntries(
+        Object.entries(rawProduct).filter(([k]) => k !== "_id" && !k.startsWith("$"))
+      );
       if (!product.name || !product.price) return res.status(400).json({ error: "Name and price required" });
       if (!isValidProductName(product.name)) return res.status(400).json({ error: "Product name must be letters, numbers and spaces only, max 50 characters" });
       if (!isValidPrice(product.price)) return res.status(400).json({ error: "Price must be numbers only, max 8 digits" });
@@ -230,7 +233,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getPro
 
   router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
     try {
-      const updates = req.body || {};
+      const rawUpdates = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const updates = Object.fromEntries(
+        Object.entries(rawUpdates).filter(([k]) => k !== "_id" && !k.startsWith("$"))
+      );
       if (updates.name != null) {
         if (!updates.name || typeof updates.name !== "string" || !updates.name.trim()) return res.status(400).json({ error: "Name is required" });
         if (!isValidProductName(updates.name)) return res.status(400).json({ error: "Product name must be letters, numbers and spaces only, max 50 characters" });

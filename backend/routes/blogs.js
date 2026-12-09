@@ -70,7 +70,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getBlo
   router.post("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const { title, description, image, category, date } = req.body || {};
-      if (!title || !category) return res.status(400).json({ error: "Title and category required" });
+      if (typeof title !== "string" || !title || typeof category !== "string" || !category) {
+        return res.status(400).json({ error: "Title and category required" });
+      }
       
       const id = crypto.randomUUID();
       const blog = {
@@ -157,7 +159,7 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getBlo
   router.post("/categories", authMiddleware, adminOnly, async (req, res) => {
     try {
       const { name } = req.body || {};
-      if (!name) return res.status(400).json({ error: "Category name required" });
+      if (typeof name !== "string" || !name) return res.status(400).json({ error: "Category name required" });
       
       const db = getDb();
       if (db) {

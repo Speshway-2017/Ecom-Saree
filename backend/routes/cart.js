@@ -38,7 +38,7 @@ export default function register({ app, getDb, authMiddleware, getProducts, getC
   router.put("/", authMiddleware, async (req, res) => {
     try {
       const { productId, quantity } = req.body || {};
-      if (!productId) return res.status(400).json({ success: false, message: "Product ID required" });
+      if (typeof productId !== "string" || !productId) return res.status(400).json({ success: false, message: "Product ID required" });
       const qty = Number(quantity || 1);
       if (qty < 1) return res.status(400).json({ success: false, message: "Quantity must be at least 1" });
       
@@ -73,7 +73,7 @@ export default function register({ app, getDb, authMiddleware, getProducts, getC
   router.post("/", authMiddleware, async (req, res) => {
     try {
       const { productId, quantity } = req.body || {};
-      if (!productId) return res.status(400).json({ error: "Product ID required" });
+      if (typeof productId !== "string" || !productId) return res.status(400).json({ error: "Product ID required" });
       const qty = Number(quantity || 1);
       const db = getDb();
       if (db) {

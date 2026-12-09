@@ -54,7 +54,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getCat
   router.put("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const { oldName, newName } = req.body || {};
-      if (!oldName || !newName) return res.status(400).json({ error: "oldName and newName required" });
+      if (typeof oldName !== "string" || !oldName || typeof newName !== "string" || !newName) {
+        return res.status(400).json({ error: "oldName and newName required" });
+      }
       if (!validCategoryName(newName)) return res.status(400).json({ error: "Category name max 50 characters" });
       const trimmedNewName = newName.trim();
       const db = getDb();
@@ -121,8 +123,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getCat
   router.delete("/", authMiddleware, adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      const queryName = (req.query?.name || "").toString();
-      const name = body.name || queryName;
+      const queryName = typeof req.query?.name === "string" ? req.query.name : "";
+      const bodyName = typeof body.name === "string" ? body.name : "";
+      const name = bodyName || queryName;
       if (!name) return res.status(400).json({ error: "Name required" });
       const db = getDb();
       if (db) {

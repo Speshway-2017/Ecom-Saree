@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import rateLimit from "express-rate-limit";
 import { sendPushToAdmins, sendPushToUser } from "../utils/fcm.js";
 
 // SMTP password: support both SMTP_PASS and SMTP_PASSWORD in .env
@@ -52,8 +53,15 @@ function validateName(name) {
 
 export default function register({ app, getDb, signToken, getFileUsers, setFileUsers, saveUsers, adminInviteCode, authMiddleware, getCarts, setCarts, saveCarts, getWishlists, setWishlists, saveWishlists }) {
   const router = express.Router();
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many authentication attempts, please try again later" },
+  });
 
-  router.post("/register", async (req, res) => {
+  router.post("/register", authLimiter, async (req, res) => {
     try {
       const { email, password, inviteCode, name } = req.body || {};
       if (!email || !password) return res.status(400).json({ error: "Email and password required" });
@@ -69,7 +77,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         const exists = await db.collection("users").findOne({ email: normalizedEmail });
         if (exists) return res.status(400).json({ error: "User already exists" });
         const hash = await bcrypt.hash(password, 10);
-        const role = inviteCode === adminInviteCode ? "admin" : "user";
+        const role = Boolean(adminInviteCode) && inviteCode === adminInviteCode ? "admin" : "user";
         const user = { email: normalizedEmail, password: hash, role, name: safeName, createdAt: Date.now() };
         await db.collection("users").insertOne(user);
         const token = signToken(user);
@@ -78,7 +86,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       const fileUsers = getFileUsers();
       if (fileUsers.find((u) => u.email === normalizedEmail)) return res.status(400).json({ error: "User already exists" });
       const hash = await bcrypt.hash(password, 10);
-      const role = inviteCode === adminInviteCode ? "admin" : "user";
+      const role = Boolean(adminInviteCode) && inviteCode === adminInviteCode ? "admin" : "user";
       const user = { email: normalizedEmail, password: hash, role, name: safeName, createdAt: Date.now() };
       fileUsers.push(user);
       setFileUsers(fileUsers);
@@ -97,7 +105,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
     }
   });
 
-  router.post("/login", async (req, res) => {
+  router.post("/login", authLimiter, async (req, res) => {
     try {
       const { email, password } = req.body || {};
       if (!email || !password) return res.status(400).json({ error: "Email and password required" });
@@ -157,7 +165,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       if (!existing.includes(fcmToken)) {
         fileUsers[idx].fcmTokens = [...existing, fcmToken].slice(-10);
         setFileUsers(fileUsers);
-        saveFileUsers();
+        saveUsers();
       }
       res.json({ success: true });
     } catch (e) {
@@ -221,7 +229,12 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       if (avatar !== undefined) {
         if (avatar === null || avatar === "") {
           updates.avatar = null;
-        } else if (typeof avatar === "string" && (avatar.startsWith("data:image/") || /^https?:\/\//.test(avatar)) && avatar.length <= 500000) {
+        } else if (
+          typeof avatar === "string" &&
+          ((avatar.startsWith("data:image/") && !/^data:image\/svg\+xml/i.test(avatar.trim())) ||
+            /^https?:\/\//.test(avatar)) &&
+          avatar.length <= 500000
+        ) {
           updates.avatar = avatar;
         } else {
           return res.status(400).json({ error: "Invalid profile picture" });
@@ -263,7 +276,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
   });
 
   // Forgot Password - Send reset email
-  router.post("/forgot-password", async (req, res) => {
+  router.post("/forgot-password", authLimiter, async (req, res) => {
     try {
       const { email } = req.body || {};
       if (!email) return res.status(400).json({ error: "Email required" });
@@ -374,7 +387,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
   });
 
   // Reset Password - Reset with token
-  router.post("/reset-password", async (req, res) => {
+  router.post("/reset-password", authLimiter, async (req, res) => {
     try {
       const { token, password } = req.body || {};
       if (!token || !password) return res.status(400).json({ error: "Token and password required" });
@@ -435,7 +448,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
   });
 
   // Change Password (authenticated user)
-  router.post("/change-password", authMiddleware, async (req, res) => {
+  router.post("/change-password", authLimiter, authMiddleware, async (req, res) => {
     try {
       const { currentPassword, newPassword } = req.body || {};
       if (!currentPassword || !newPassword) return res.status(400).json({ error: "Current password and new password required" });
@@ -474,7 +487,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
   });
 
   // Change Email (authenticated user)
-  router.post("/change-email", authMiddleware, async (req, res) => {
+  router.post("/change-email", authLimiter, authMiddleware, async (req, res) => {
     try {
       const { newEmail, password } = req.body || {};
       if (!newEmail || !password) return res.status(400).json({ error: "New email and current password required" });
@@ -589,7 +602,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       const fileUsers = getFileUsers();
       const nextUsers = fileUsers.filter((u) => u.email !== email);
       setFileUsers(nextUsers);
-      saveFileUsers();
+      saveUsers();
       const carts = getCarts();
       delete carts[email];
       setCarts(carts);

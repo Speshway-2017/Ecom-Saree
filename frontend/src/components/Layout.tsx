@@ -12,6 +12,7 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { getRole, getToken, clearAuth, apiBase, authFetch } from "@/lib/auth";
+import { sanitizeUrl } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import { clearCart, getCount, syncCartFromServer } from "@/lib/cart";
 import { clearWishlist, syncWishlistFromServer } from "@/lib/wishlist";
@@ -523,7 +524,7 @@ const Layout = ({ children }: LayoutProps) => {
               </p>
               <div className="flex items-center gap-2.5 pt-1">
                 <a
-                  href={(settings?.socialLinks && Array.isArray(settings.socialLinks) && settings.socialLinks[0]?.url) || "#"}
+                  href={sanitizeUrl(settings?.socialLinks && Array.isArray(settings.socialLinks) ? settings.socialLinks[0]?.url : undefined)}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
@@ -532,7 +533,7 @@ const Layout = ({ children }: LayoutProps) => {
                   <Instagram className="h-4 w-4" />
                 </a>
                 <a
-                  href={(settings?.socialLinks && Array.isArray(settings.socialLinks) && settings.socialLinks[1]?.url) || "#"}
+                  href={sanitizeUrl(settings?.socialLinks && Array.isArray(settings.socialLinks) ? settings.socialLinks[1]?.url : undefined)}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"

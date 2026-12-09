@@ -55,10 +55,19 @@ const OrderTracking = () => {
 
   const percent = 0;
 
+  const escapeHtml = (str: unknown): string =>
+    String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
   const downloadInvoice = () => {
     if (!order) return;
-    const w = window.open("", "_blank");
+    const w = window.open("", "_blank", "noopener,noreferrer");
     if (!w) return;
+    w.opener = null;
     const invSubtotal = (order.items || []).reduce((s, it) => s + Number(it.price || 0) * Number(it.quantity || 0), 0);
     const sh = order.shipping as { shipping?: number; tax?: number; total?: number } | null | undefined;
     const total = sh?.total ?? (invSubtotal + (sh?.shipping ?? 0) + (sh?.tax ?? 0));
@@ -70,12 +79,12 @@ const OrderTracking = () => {
       th,td{border:1px solid #e5e7eb;padding:8px;font-size:12px;text-align:left}
       tfoot td{font-weight:600}
     `;
-    const rows = (order.items || []).map((it) => `<tr><td>${it.name}</td><td>${it.quantity}</td><td>₹${Number(it.price||0).toLocaleString()}</td><td>₹${(Number(it.price||0)*Number(it.quantity||0)).toLocaleString()}</td></tr>`).join("");
-    const html = `<!doctype html><html><head><meta charset='utf-8'><title>Invoice ${order.id}</title><style>${styles}</style></head><body>
-      <h1>Invoice #${order.id}</h1>
-      <div class='meta'><div>Customer: ${order.user || "You"}</div><div>Date: ${new Date(order.createdAt||Date.now()).toLocaleString()}</div></div>
+    const rows = (order.items || []).map((it) => `<tr><td>${escapeHtml(it.name)}</td><td>${escapeHtml(Number(it.quantity || 0))}</td><td>₹${escapeHtml(Number(it.price||0).toLocaleString())}</td><td>₹${escapeHtml((Number(it.price||0)*Number(it.quantity||0)).toLocaleString())}</td></tr>`).join("");
+    const html = `<!doctype html><html><head><meta charset='utf-8'><title>Invoice ${escapeHtml(order.id)}</title><style>${styles}</style></head><body>
+      <h1>Invoice #${escapeHtml(order.id)}</h1>
+      <div class='meta'><div>Customer: ${escapeHtml(order.user || "You")}</div><div>Date: ${escapeHtml(new Date(order.createdAt||Date.now()).toLocaleString())}</div></div>
       <table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody>
-      <tfoot><tr><td colspan='3'>Total</td><td>₹${total.toLocaleString()}</td></tr></tfoot></table>
+      <tfoot><tr><td colspan='3'>Total</td><td>₹${escapeHtml(total.toLocaleString())}</td></tr></tfoot></table>
     </body></html>`;
     w.document.write(html);
     w.document.close();
@@ -537,7 +546,10 @@ function ReviewBox({ productId }: { productId: string }) {
               <img
                 src={URL.createObjectURL(f)}
                 className="h-12 w-12 object-cover rounded"
-                onClick={() => window.open(URL.createObjectURL(f), "_blank")}
+                onClick={() => {
+                  const w = window.open(URL.createObjectURL(f), "_blank", "noopener,noreferrer");
+                  if (w) w.opener = null;
+                }}
               />
             ) : (
               <ImagePlus className="h-5 w-5 text-muted-foreground" />

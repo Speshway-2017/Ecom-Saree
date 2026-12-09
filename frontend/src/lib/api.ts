@@ -12,5 +12,5 @@ export function getProducts() {
 }
 
 export function getProduct(id: string) {
-  return fetchJSON(`/api/products/${id}`);
+  return fetchJSON(`/api/products/${encodeURIComponent(id)}`);
 }

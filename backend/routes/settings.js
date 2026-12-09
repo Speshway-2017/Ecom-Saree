@@ -20,11 +20,13 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSet
   // POST/PUT settings (admin only)
   router.post("/", authMiddleware, adminOnly, async (req, res) => {
     try {
-      const settings = req.body || {};
+      const settings = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       console.log("Saving settings:", Object.keys(settings));
       
-      // Remove _id field if present (MongoDB doesn't allow updating immutable _id field)
-      const { _id, ...settingsWithoutId } = settings;
+      // Remove _id and any $-prefixed keys before $set
+      const settingsWithoutId = Object.fromEntries(
+        Object.entries(settings).filter(([k]) => k !== "_id" && !k.startsWith("$"))
+      );
       
       const db = getDb();
       if (db) {
@@ -56,7 +58,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getSet
         stack: e?.stack,
         name: e?.name
       });
-      res.status(500).json({ error: errorMessage });
+      res.status(500).json({
+        error: process.env.NODE_ENV === "production" ? "Failed to save settings" : errorMessage,
+      });
     }
   });
 

@@ -2,12 +2,33 @@ import express from "express";
 import crypto from "crypto";
 import { sendPushToAdmins, sendPushToUser } from "../utils/fcm.js";
 
-// Generate a 12-digit tracking ID
+// Generate a 12-character tracking ID
 function generateTrackingId() {
-  // Generate a random 12-digit number
-  const min = 100000000000; // 12 digits minimum
-  const max = 999999999999; // 12 digits maximum
-  return String(Math.floor(Math.random() * (max - min + 1)) + min);
+  return crypto.randomBytes(6).toString("hex").toUpperCase();
+}
+
+function verifyRazorpaySignature(orderId, paymentId, signature) {
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keySecret) {
+    return { ok: false, status: 400, error: "Payment verification secret not configured" };
+  }
+  if (
+    typeof orderId !== "string" || !orderId ||
+    typeof paymentId !== "string" || !paymentId ||
+    typeof signature !== "string" || !signature
+  ) {
+    return { ok: false, status: 400, error: "Payment verification data required" };
+  }
+  const expected = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(signature, "utf8");
+  if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+    return { ok: false, status: 403, error: "Invalid payment signature" };
+  }
+  return { ok: true };
 }
 
 export default function register({ app, getDb, authMiddleware, adminOnly, getOrders, setOrders, saveOrders, getLastCheckout, setLastCheckout, getProducts, setProducts, saveProducts, getCarts, setCarts, saveCarts }) {
@@ -17,7 +38,7 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
   router.get("/track/:trackingId", async (req, res) => {
     try {
       const { trackingId } = req.params;
-      if (!trackingId || trackingId.length !== 12 || !/^\d+$/.test(trackingId)) {
+      if (!trackingId || trackingId.length !== 12 || !/^[0-9A-Za-z]+$/.test(trackingId)) {
         return res.status(400).json({ error: "Invalid tracking ID" });
       }
 
@@ -84,7 +105,11 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
     try {
       const id = req.params.id;
       const email = req.user.email;
-      const { razorpay_payment_id, razorpay_order_id } = req.body || {};
+      const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body || {};
+      const sigCheck = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+      if (!sigCheck.ok) {
+        return res.status(sigCheck.status).json({ error: sigCheck.error });
+      }
       const db = getDb();
       if (db) {
         const r = await db.collection("orders").updateOne(
@@ -151,12 +176,26 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
         }
       }
       if (!items.length) return res.status(400).json({ error: "Cart is empty" });
+      for (const it of items) {
+        if (!it || (typeof it.productId !== "string" && typeof it.productId !== "number") || !String(it.productId).trim()) {
+          return res.status(400).json({ error: "Invalid productId" });
+        }
+        const qty = Number(it.quantity);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+          return res.status(400).json({ error: "Quantity must be an integer between 1 and 100" });
+        }
+      }
       if (db) {
         const map = new Map((await db.collection("products").find({ id: { $in: items.map((it) => it.productId) } }).toArray()).map((p) => [p.id, p]));
+        for (const it of items) {
+          if (!map.has(it.productId)) {
+            return res.status(400).json({ error: `Product not found: ${it.productId}` });
+          }
+        }
         const enriched = items.map((it) => {
-          const p = map.get(it.productId) || {};
+          const p = map.get(it.productId);
           const itemTrackingId = generateTrackingId();
-          return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity || 1), price: Number(p.price || 0), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
+          return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity), price: Number(p.price), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
         });
         const orderTrackingId = enriched.length ? enriched[0].trackingId : generateTrackingId();
         const order = { id: crypto.randomUUID(), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", createdAt: Date.now(), shipping: getLastCheckout()?.[req.user.email] || null };
@@ -193,10 +232,15 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
       }
       const products = getProducts() || [];
       const pmap = new Map(products.map((p) => [p.id, p]));
+      for (const it of items) {
+        if (!pmap.has(it.productId)) {
+          return res.status(400).json({ error: `Product not found: ${it.productId}` });
+        }
+      }
       const enriched = items.map((it) => {
-        const p = pmap.get(it.productId) || {};
+        const p = pmap.get(it.productId);
         const itemTrackingId = generateTrackingId();
-        return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity || 1), price: Number(p.price || 0), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
+        return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity), price: Number(p.price), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
       });
       const orderTrackingId = enriched.length ? enriched[0].trackingId : generateTrackingId();
       const order = { id: String(Date.now()), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", createdAt: Date.now(), shipping: getLastCheckout()?.[req.user.email] || null };

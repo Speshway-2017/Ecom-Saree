@@ -1,10 +1,28 @@
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setToken(token: string, role: string) {
   localStorage.setItem("auth_token", token);
   localStorage.setItem("auth_role", role);
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem("auth_token");
+  const token = localStorage.getItem("auth_token");
+  if (!token) return null;
+  const payload = decodeJwtPayload(token);
+  if (payload && typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+    clearAuth();
+    return null;
+  }
+  return token;
 }
 
 export function getRole(): string | null {
@@ -44,14 +62,10 @@ export function clearAuth() {
 }
 
 export function getEmail(): string | null {
-  try {
-    const token = getToken();
-    if (!token) return null;
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return payload?.email || null;
-  } catch {
-    return null;
-  }
+  const token = getToken();
+  if (!token) return null;
+  const payload = decodeJwtPayload(token);
+  return typeof payload?.email === "string" ? payload.email : null;
 }
 
 const apiBase = import.meta.env.VITE_API_BASE_URL || "";
@@ -153,7 +167,7 @@ async function syncAccountStateAfterAuth() {
   try {
     const token = getToken();
     if (!token) return;
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    const payload = decodeJwtPayload(token);
     const email = (payload?.email || "guest").toString();
     const rawCart = localStorage.getItem("cart_items_guest");
     const rawWish = localStorage.getItem("wishlist_items_guest");

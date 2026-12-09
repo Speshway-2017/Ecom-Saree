@@ -74,8 +74,15 @@ export default function register({ app, authMiddleware }) {
     try {
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
 
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      if (
+        typeof razorpay_order_id !== "string" || !razorpay_order_id ||
+        typeof razorpay_payment_id !== "string" || !razorpay_payment_id ||
+        typeof razorpay_signature !== "string" || !razorpay_signature
+      ) {
         return res.status(400).json({ error: "Payment verification data required" });
+      }
+      if (!keySecret) {
+        return res.status(400).json({ error: "Razorpay secret not configured" });
       }
 
       const text = `${razorpay_order_id}|${razorpay_payment_id}`;
@@ -84,7 +91,9 @@ export default function register({ app, authMiddleware }) {
         .update(text)
         .digest("hex");
 
-      if (generated_signature === razorpay_signature) {
+      const expectedBuf = Buffer.from(generated_signature, "utf8");
+      const actualBuf = Buffer.from(razorpay_signature, "utf8");
+      if (expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf)) {
         res.json({ 
           success: true, 
           payment_id: razorpay_payment_id,
