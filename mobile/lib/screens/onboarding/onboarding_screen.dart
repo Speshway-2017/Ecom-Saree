@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 
 class _OnboardingPageData {
   final String imagePath;
+  final Alignment imageAlignment;
   final IconData icon;
   final String eyebrow;
   final String title;
@@ -12,6 +13,7 @@ class _OnboardingPageData {
 
   const _OnboardingPageData({
     required this.imagePath,
+    this.imageAlignment = Alignment.topCenter,
     required this.icon,
     required this.eyebrow,
     required this.title,
@@ -35,6 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const List<_OnboardingPageData> _pages = [
     _OnboardingPageData(
       imagePath: 'assets/images/onboarding-1.jpg',
+      imageAlignment: Alignment(0.36, -1.0),
       icon: Icons.checkroom_outlined,
       eyebrow: 'HANDLOOM HERITAGE',
       title: 'Authentic Handloom Sarees',
@@ -97,7 +100,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Image.asset(
                       slide.imagePath,
                       fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
+                      alignment: slide.imageAlignment,
                       errorBuilder: (_, _, _) => Container(
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(

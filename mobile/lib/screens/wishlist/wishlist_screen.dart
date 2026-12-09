@@ -12,6 +12,7 @@ class WishlistScreen extends StatelessWidget {
   final StoreProvider storeProvider;
   final AuthProvider authProvider;
   final VoidCallback onExplore;
+  final VoidCallback? onBack;
 
   const WishlistScreen({
     super.key,
@@ -19,84 +20,110 @@ class WishlistScreen extends StatelessWidget {
     required this.storeProvider,
     required this.authProvider,
     required this.onExplore,
+    this.onBack,
   });
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+      child: Row(
+        children: [
+          if (onBack != null)
+            IconButton(
+              icon: const Icon(Icons.arrow_back, color: AppTheme.textDark),
+              onPressed: onBack,
+            ),
+          const Text(
+            'My Wishlist',
+            style: TextStyle(
+              fontFamily: 'Georgia',
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: storeProvider,
       builder: (context, _) {
-        final wishlisted = allProducts
-            .where((p) => storeProvider.isWishlisted(p.id))
-            .toList();
+        final byId = <String, Product>{
+          for (final p in allProducts)
+            if (storeProvider.isWishlisted(p.id)) p.id: p,
+          for (final p in storeProvider.wishlistProducts)
+            if (storeProvider.isWishlisted(p.id)) p.id: p,
+        };
+        final wishlisted = byId.values.toList();
 
         if (wishlisted.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
+          return Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.favorite_border,
+                            color: AppTheme.primary,
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Your Wishlist is Empty',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Save your favourite silk & handloom sarees here.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppTheme.muted, fontSize: 13),
+                        ),
+                        const SizedBox(height: 18),
+                        ElevatedButton(
+                          onPressed: onExplore,
+                          child: const Text('Explore Sarees'),
+                        ),
+                      ],
                     ),
-                    child: const Icon(
-                      Icons.favorite_border,
-                      color: AppTheme.primary,
-                      size: 32,
-                    ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Your Wishlist is Empty',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Save your favourite silk & handloom sarees here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.muted, fontSize: 13),
-                  ),
-                  const SizedBox(height: 18),
-                  ElevatedButton(
-                    onPressed: onExplore,
-                    child: const Text('Explore Sarees'),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           );
         }
 
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
+              child: _buildHeader(),
+            ),
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'My Wishlist',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textDark,
-                      ),
-                    ),
-                    Text(
-                      '${wishlisted.length} ${wishlisted.length == 1 ? 'saree' : 'sarees'} saved',
-                      style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-                    ),
-                  ],
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  '${wishlisted.length} ${wishlisted.length == 1 ? 'saree' : 'sarees'} saved',
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12),
                 ),
               ),
             ),

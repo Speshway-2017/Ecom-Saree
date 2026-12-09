@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import { sendPushToAdmins, sendPushToUser } from "../utils/fcm.js";
 
 // SMTP password: support both SMTP_PASS and SMTP_PASSWORD in .env
 const getSmtpPass = () => process.env.SMTP_PASS || process.env.SMTP_PASSWORD || "";
@@ -83,6 +84,13 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       setFileUsers(fileUsers);
       saveUsers();
       const token = signToken(user);
+      sendPushToAdmins({
+        db: getDb(),
+        getFileUsers,
+        title: "New Customer Registered",
+        body: `${safeName || normalizedEmail} (${normalizedEmail}) joined Savitri Sarees.`,
+        data: { type: "admin_alert", email: normalizedEmail },
+      });
       res.json({ token, user: { email: normalizedEmail, name: safeName, role } });
     } catch (e) {
       res.status(500).json({ error: "Registration failed" });
@@ -102,6 +110,13 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         const valid = await bcrypt.compare(password, user.password);
         if (!valid) return res.status(401).json({ error: "Invalid credentials" });
         const token = signToken(user);
+        sendPushToUser({
+          db,
+          email: user.email,
+          title: "Login Successful",
+          body: `Welcome back${user.name ? `, ${user.name}` : ""}! Explore our latest handloom sarees.`,
+          data: { type: "auth" },
+        });
         return res.json({ token, user: { email: user.email, role: user.role || "user" } });
       }
       const fileUsers = getFileUsers();
@@ -110,9 +125,43 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       const valid = await bcrypt.compare(password, user.password);
       if (!valid) return res.status(401).json({ error: "Invalid credentials" });
       const token = signToken(user);
+      sendPushToUser({
+        getFileUsers,
+        email: user.email,
+        title: "Login Successful",
+        body: `Welcome back${user.name ? `, ${user.name}` : ""}! Explore our latest handloom sarees.`,
+        data: { type: "auth" },
+      });
       res.json({ token, user: { email: user.email, role: user.role || "user" } });
     } catch (e) {
       res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  router.post("/fcm-token", authMiddleware, async (req, res) => {
+    try {
+      const fcmToken = typeof req.body?.fcmToken === "string" ? req.body.fcmToken.trim() : "";
+      if (!fcmToken) return res.status(400).json({ error: "fcmToken required" });
+      const db = getDb();
+      if (db) {
+        await db.collection("users").updateOne(
+          { email: req.user.email },
+          { $addToSet: { fcmTokens: fcmToken } }
+        );
+        return res.json({ success: true });
+      }
+      const fileUsers = getFileUsers();
+      const idx = fileUsers.findIndex((u) => u.email === req.user.email);
+      if (idx < 0) return res.status(404).json({ error: "User not found" });
+      const existing = Array.isArray(fileUsers[idx].fcmTokens) ? fileUsers[idx].fcmTokens : [];
+      if (!existing.includes(fcmToken)) {
+        fileUsers[idx].fcmTokens = [...existing, fcmToken].slice(-10);
+        setFileUsers(fileUsers);
+        saveFileUsers();
+      }
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to save FCM token" });
     }
   });
 
@@ -523,6 +572,35 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       res.json(customers);
     } catch (e) {
       res.status(500).json({ error: "Failed to load customers" });
+    }
+  });
+
+  router.delete("/me", authMiddleware, async (req, res) => {
+    try {
+      const email = req.user?.email;
+      if (!email) return res.status(401).json({ error: "Unauthorized" });
+      const db = getDb();
+      if (db) {
+        await db.collection("users").deleteOne({ email });
+        await db.collection("cart").deleteMany({ user: email });
+        await db.collection("wishlist").deleteMany({ user: email });
+        return res.json({ success: true });
+      }
+      const fileUsers = getFileUsers();
+      const nextUsers = fileUsers.filter((u) => u.email !== email);
+      setFileUsers(nextUsers);
+      saveFileUsers();
+      const carts = getCarts();
+      delete carts[email];
+      setCarts(carts);
+      if (typeof saveCarts === "function") saveCarts();
+      const wishlists = getWishlists();
+      delete wishlists[email];
+      setWishlists(wishlists);
+      if (typeof saveWishlists === "function") saveWishlists();
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to delete account" });
     }
   });
 

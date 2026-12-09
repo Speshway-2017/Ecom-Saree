@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../../models/cart_item.dart';
@@ -73,6 +75,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       text: saved.pincode.isNotEmpty ? saved.pincode : (user?.pincode ?? ''),
     );
     _editingAddress = !_currentAddress.isComplete;
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
     if (_editingAddress) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadSavedAddressFromOrders();
@@ -110,8 +116,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         pincode: _pincodeCtrl.text,
       );
 
+  late final Razorpay _razorpay;
+
   @override
   void dispose() {
+    _razorpay.clear();
     _firstCtrl.dispose();
     _lastCtrl.dispose();
     _emailCtrl.dispose();
@@ -157,11 +166,129 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    if (_paymentMethod == 'online' || _paymentMethod == 'razorpay') {
+      await _startRazorpayCheckout();
+      return;
+    }
+
+    await _finalizeOrder();
+  }
+
+  Future<void> _startRazorpayCheckout() async {
+    final token = widget.authProvider.token;
+    if (token == null || token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to pay with Razorpay')),
+      );
+      return;
+    }
+    final items = widget.buyNowItem != null
+        ? [widget.buyNowItem!]
+        : widget.storeProvider.cartItems;
+    final total = items.fold<int>(0, (sum, i) => sum + i.lineTotal);
+    if (total <= 0) return;
+
+    setState(() => _placingOrder = true);
+    try {
+      final api = ApiClient();
+      String keyId = 'rzp_test_TZpuTmnp4m79jk';
+      try {
+        final keyRes = await api.get('/api/payments/get-key', token: token);
+        if (keyRes is Map<String, dynamic> &&
+            keyRes['key_id'] != null &&
+            keyRes['key_id'].toString().trim().isNotEmpty) {
+          keyId = keyRes['key_id'].toString().trim();
+        }
+      } catch (_) {
+        // Use configured test key fallback
+      }
+
+      final orderRes = await api.post(
+        '/api/payments/create-order',
+        token: token,
+        body: {'amount': total, 'currency': 'INR'},
+      );
+      final razorpayOrderId =
+          orderRes is Map<String, dynamic> ? orderRes['id']?.toString() : null;
+      if (razorpayOrderId == null || razorpayOrderId.isEmpty) {
+        throw const ApiException('Failed to create Razorpay order.');
+      }
+
+      final contact = _currentAddress.phone.trim().isNotEmpty
+          ? _currentAddress.phone.trim()
+          : (widget.authProvider.user?.phone ?? '');
+      final email = _currentAddress.email.trim().isNotEmpty
+          ? _currentAddress.email.trim()
+          : (widget.authProvider.user?.email ?? '');
+
+      _razorpay.open({
+        'key': keyId,
+        'amount': total * 100,
+        'currency': 'INR',
+        'name': 'Savitri Saree Mandir',
+        'order_id': razorpayOrderId,
+        'description': 'Handloom Saree Order',
+        'retry': {'enabled': true, 'max_count': 1},
+        'theme': {'color': '#5C1724'},
+        'prefill': {
+          'contact': contact,
+          'email': email,
+        },
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _placingOrder = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    try {
+      final token = widget.authProvider.token;
+      if (token != null && token.isNotEmpty) {
+        await ApiClient().post(
+          '/api/payments/verify-payment',
+          token: token,
+          body: {
+            'razorpay_order_id': response.orderId,
+            'razorpay_payment_id': response.paymentId,
+            'razorpay_signature': response.signature,
+          },
+        );
+      }
+      await _finalizeOrder();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _placingOrder = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment verification failed: $e')),
+      );
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (!mounted) return;
+    setState(() => _placingOrder = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(response.message ?? 'Payment cancelled or failed'),
+      ),
+    );
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (!mounted) return;
+    setState(() => _placingOrder = false);
+  }
+
+  Future<void> _finalizeOrder() async {
     setState(() => _placingOrder = true);
     try {
       await widget.storeProvider.placeOrder(
         shippingAddress: _currentAddress,
-        paymentMethod: _paymentMethod,
+        paymentMethod: _paymentMethod == 'online' ? 'razorpay' : _paymentMethod,
         overrideItems: widget.buyNowItem != null ? [widget.buyNowItem!] : null,
       );
       if (!mounted) return;

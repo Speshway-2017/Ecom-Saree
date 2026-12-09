@@ -30,6 +30,7 @@ import registerSettings from "./routes/settings.js";
 import registerPayments from "./routes/payments.js";
 import registerBlogs from "./routes/blogs.js";
 import registerGallery from "./routes/gallery.js";
+import registerNotifications from "./routes/notifications.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -803,6 +804,10 @@ initDb().finally(() => {
       getOrders: () => orders,
       setOrders: (obj) => { orders = obj; },
       saveOrders: saveOrdersToFile,
+    });
+    registerNotifications({
+      app,
+      jwtSecret: process.env.JWT_SECRET || "dev-secret",
     });
     registerWishlist({
       app,

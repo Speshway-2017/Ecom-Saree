@@ -1,0 +1,191 @@
+[
+  {
+    "id": "1796814631087_51qk57",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #bb57e412-86b9-442d-a78d-b27ea646d9be placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "bb57e412-86b9-442d-a78d-b27ea646d9be",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796814631087
+  },
+  {
+    "id": "1796814631081_7fi4s4",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #bb57e412-86b9-442d-a78d-b27ea646d9be is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "bb57e412-86b9-442d-a78d-b27ea646d9be"
+    },
+    "createdAt": 1796814631081
+  },
+  {
+    "id": "1796811792565_divcwn",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #1f2257ca-1afb-43d5-a9c2-8044b62f1d7e placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "1f2257ca-1afb-43d5-a9c2-8044b62f1d7e",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796811792565
+  },
+  {
+    "id": "1796811792564_3vay00",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #1f2257ca-1afb-43d5-a9c2-8044b62f1d7e is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "1f2257ca-1afb-43d5-a9c2-8044b62f1d7e"
+    },
+    "createdAt": 1796811792564
+  },
+  {
+    "id": "1796811240590_nyt9o4",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #69565ed1-dd6e-44c8-8105-5cb539db488d placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "69565ed1-dd6e-44c8-8105-5cb539db488d",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796811240590
+  },
+  {
+    "id": "1796811240583_bspjlb",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #69565ed1-dd6e-44c8-8105-5cb539db488d is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "69565ed1-dd6e-44c8-8105-5cb539db488d"
+    },
+    "createdAt": 1796811240583
+  },
+  {
+    "id": "1796810519390_4c04mk",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #9b199ce5-cec1-48a0-a223-453372169925 placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "9b199ce5-cec1-48a0-a223-453372169925",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796810519390
+  },
+  {
+    "id": "1796810519385_hhlhik",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #9b199ce5-cec1-48a0-a223-453372169925 is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "9b199ce5-cec1-48a0-a223-453372169925"
+    },
+    "createdAt": 1796810519385
+  },
+  {
+    "id": "1796808782270_zyaqgj",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #72d97488-6fcc-44b8-9a5d-8151983f73af placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "72d97488-6fcc-44b8-9a5d-8151983f73af",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796808782270
+  },
+  {
+    "id": "1796808782268_ff4zqz",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #72d97488-6fcc-44b8-9a5d-8151983f73af is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "72d97488-6fcc-44b8-9a5d-8151983f73af"
+    },
+    "createdAt": 1796808782268
+  },
+  {
+    "id": "1796808723512_4wv3wr",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #06e51918-8269-46f6-87c6-d6d4f2b4435a placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "06e51918-8269-46f6-87c6-d6d4f2b4435a",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796808723512
+  },
+  {
+    "id": "1796808723508_i8yb2n",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #06e51918-8269-46f6-87c6-d6d4f2b4435a is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "06e51918-8269-46f6-87c6-d6d4f2b4435a"
+    },
+    "createdAt": 1796808723508
+  },
+  {
+    "id": "1796808169874_u66azc",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #c8f5d223-1802-4b8e-b54f-35cbf1621a4e placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "c8f5d223-1802-4b8e-b54f-35cbf1621a4e",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796808169874
+  },
+  {
+    "id": "1796808169870_ireons",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #c8f5d223-1802-4b8e-b54f-35cbf1621a4e is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "c8f5d223-1802-4b8e-b54f-35cbf1621a4e"
+    },
+    "createdAt": 1796808169870
+  }
+]

@@ -1,5 +1,6 @@
 import express from "express";
 import crypto from "crypto";
+import { sendPushToAdmins, sendPushToUser } from "../utils/fcm.js";
 
 // Generate a 12-digit tracking ID
 function generateTrackingId() {
@@ -79,6 +80,62 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
     }
   });
 
+  router.put("/:id/pay", authMiddleware, async (req, res) => {
+    try {
+      const id = req.params.id;
+      const email = req.user.email;
+      const { razorpay_payment_id, razorpay_order_id } = req.body || {};
+      const db = getDb();
+      if (db) {
+        const r = await db.collection("orders").updateOne(
+          { id, user: email },
+          {
+            $set: {
+              paymentMethod: "razorpay",
+              paymentStatus: "paid",
+              ...(razorpay_payment_id ? { razorpayPaymentId: razorpay_payment_id } : {}),
+              ...(razorpay_order_id ? { razorpayOrderId: razorpay_order_id } : {}),
+              "shipping.payment": "razorpay",
+            },
+          }
+        );
+        if (!r.matchedCount) return res.status(404).json({ error: "Order not found" });
+        sendPushToUser({
+          db,
+          email,
+          title: "Payment Received",
+          body: `Online payment confirmed for order #${id}.`,
+          data: { type: "order", orderId: id },
+        });
+        return res.json({ success: true });
+      }
+
+      const orders = getOrders();
+      const list = Array.isArray(orders[email]) ? orders[email] : [];
+      const idx = list.findIndex((o) => o.id === id);
+      if (idx < 0) return res.status(404).json({ error: "Order not found" });
+      list[idx].paymentMethod = "razorpay";
+      list[idx].paymentStatus = "paid";
+      if (razorpay_payment_id) list[idx].razorpayPaymentId = razorpay_payment_id;
+      if (razorpay_order_id) list[idx].razorpayOrderId = razorpay_order_id;
+      if (list[idx].shipping && typeof list[idx].shipping === "object") {
+        list[idx].shipping.payment = "razorpay";
+      }
+      orders[email] = list;
+      setOrders(orders);
+      saveOrders();
+      sendPushToUser({
+        email,
+        title: "Payment Received",
+        body: `Online payment confirmed for order #${id}.`,
+        data: { type: "order", orderId: id },
+      });
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to update payment" });
+    }
+  });
+
   router.post("/", authMiddleware, async (req, res) => {
     try {
       const db = getDb();
@@ -119,6 +176,19 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
             await db.collection("products").updateOne({ id: p.id }, { $set: { stock: newStock } });
           }
         }
+        sendPushToUser({
+          db,
+          email: req.user.email,
+          title: "Order Placed Successfully",
+          body: `Your order #${order.id} is confirmed and being prepared.`,
+          data: { type: "order", orderId: order.id },
+        });
+        sendPushToAdmins({
+          db,
+          title: "New Order Received",
+          body: `Order #${order.id} placed by ${req.user.email}.`,
+          data: { type: "admin_order", orderId: order.id, user: req.user.email },
+        });
         return res.json(order);
       }
       const products = getProducts() || [];
@@ -153,6 +223,17 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
       carts[req.user.email] = [];
       setCarts(carts);
       if (typeof saveCarts === "function") saveCarts();
+      sendPushToUser({
+        email: req.user.email,
+        title: "Order Placed Successfully",
+        body: `Your order #${order.id} is confirmed and being prepared.`,
+        data: { type: "order", orderId: order.id },
+      });
+      sendPushToAdmins({
+        title: "New Order Received",
+        body: `Order #${order.id} placed by ${req.user.email}.`,
+        data: { type: "admin_order", orderId: order.id, user: req.user.email },
+      });
       res.json(order);
     } catch (e) {
       res.status(500).json({ error: "Failed" });

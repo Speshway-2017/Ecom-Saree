@@ -131,14 +131,28 @@ class OrderModel {
         ? ShippingAddress.fromJson(shipJson)
         : null;
 
+    final rawTotal = (json['total'] is num)
+        ? (json['total'] as num).toInt()
+        : (json['amount'] is num
+            ? (json['amount'] as num).toInt()
+            : (json['totalAmount'] is num
+                ? (json['totalAmount'] as num).toInt()
+                : 0));
+    final computedTotal = rawTotal > 0
+        ? rawTotal
+        : items.fold<int>(0, (sum, i) => sum + (i.price * i.quantity));
+
+    final rawPayment =
+        json['paymentMethod'] ??
+        (shipJson is Map ? shipJson['payment'] : null) ??
+        'cod';
+
     return OrderModel(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       trackingId: json['trackingId']?.toString(),
       status: (json['status'] ?? 'confirmed').toString(),
-      paymentMethod: (json['paymentMethod'] ?? 'cod').toString(),
-      total: (json['total'] is num)
-          ? (json['total'] as num).toInt()
-          : (json['amount'] is num ? (json['amount'] as num).toInt() : 0),
+      paymentMethod: rawPayment.toString(),
+      total: computedTotal,
       createdAt: json['createdAt'] is num
           ? (json['createdAt'] as num).toInt()
           : int.tryParse((json['createdAt'] ?? '').toString()),

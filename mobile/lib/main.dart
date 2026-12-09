@@ -3,9 +3,13 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/config/api_config.dart';
+import 'services/notification_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ApiConfig.init();
+  await NotificationService.instance.init();
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);

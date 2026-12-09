@@ -6,12 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item.dart';
 import '../models/order.dart';
 import '../models/product.dart';
+import '../services/analytics_service.dart';
+import '../services/notification_service.dart';
 import '../services/store_service.dart';
 import 'auth_provider.dart';
 
 class StoreProvider extends ChangeNotifier {
   static const _cartKey = 'cart_items';
   static const _wishlistKey = 'wishlist_ids';
+  static const _wishlistProductsKey = 'wishlist_products';
   static const _addressKey = 'saved_shipping_address';
 
   final StoreService storeService;
@@ -19,6 +22,7 @@ class StoreProvider extends ChangeNotifier {
 
   List<CartItem> _cartItems = [];
   Set<String> _wishlistIds = {};
+  List<Product> _wishlistProducts = [];
   List<OrderModel> _orders = [];
   ShippingAddress _savedAddress = const ShippingAddress();
   bool _loadingOrders = false;
@@ -37,6 +41,7 @@ class StoreProvider extends ChangeNotifier {
       _cartItems.fold<int>(0, (sum, i) => sum + i.lineTotal);
 
   Set<String> get wishlistIds => Set.unmodifiable(_wishlistIds);
+  List<Product> get wishlistProducts => List.unmodifiable(_wishlistProducts);
   int get wishlistCount => _wishlistIds.length;
 
   List<OrderModel> get orders => List.unmodifiable(_orders);
@@ -49,6 +54,7 @@ class StoreProvider extends ChangeNotifier {
   bool isWishlisted(String productId) => _wishlistIds.contains(productId);
 
   Future<void> init() async {
+    NotificationService.instance.onOrderUpdate = () => refreshOrders();
     await _loadLocalState();
     final token = _authProvider.token;
     if (token != null && token.isNotEmpty) {
@@ -70,8 +76,9 @@ class StoreProvider extends ChangeNotifier {
     }
 
     try {
-      final ids = await _storeService.fetchWishlistIds(token);
-      _wishlistIds = ids.toSet();
+      final serverProducts = await _storeService.fetchWishlistProducts(token);
+      _wishlistProducts = serverProducts;
+      _wishlistIds = serverProducts.map((p) => p.id).toSet();
       await _persistWishlist();
     } catch (_) {
       // Keep local wishlist
@@ -91,10 +98,25 @@ class StoreProvider extends ChangeNotifier {
       }
       return;
     }
+    final previousStatuses = {
+      for (final o in _orders) o.id: o.status.toLowerCase(),
+    };
     _loadingOrders = true;
     notifyListeners();
     try {
-      _orders = await _storeService.fetchOrders(token);
+      final fetched = await _storeService.fetchOrders(token);
+      if (previousStatuses.isNotEmpty) {
+        for (final order in fetched) {
+          final prev = previousStatuses[order.id];
+          if (prev != null && prev != order.status.toLowerCase()) {
+            await NotificationService.instance.notifyOrderStatusChanged(
+              order.id,
+              order.status,
+            );
+          }
+        }
+      }
+      _orders = fetched;
       if (!_savedAddress.isComplete && _orders.isNotEmpty) {
         for (final order in _orders) {
           final latestAddr = order.shippingAddress;
@@ -160,8 +182,14 @@ class StoreProvider extends ChangeNotifier {
     final wasWishlisted = _wishlistIds.contains(product.id);
     if (wasWishlisted) {
       _wishlistIds = {..._wishlistIds}..remove(product.id);
+      _wishlistProducts =
+          _wishlistProducts.where((p) => p.id != product.id).toList();
     } else {
       _wishlistIds = {..._wishlistIds, product.id};
+      _wishlistProducts = [
+        product,
+        ..._wishlistProducts.where((p) => p.id != product.id),
+      ];
     }
     notifyListeners();
     await _persistWishlist();
@@ -205,6 +233,14 @@ class StoreProvider extends ChangeNotifier {
       await clearCart();
     }
     await refreshOrders();
+    await NotificationService.instance.notifyOrderPlaced(
+      order.id,
+      order.total,
+    );
+    await AnalyticsService.instance.logPurchase(
+      orderId: order.id,
+      total: order.total.toDouble(),
+    );
     return order;
   }
 
@@ -224,6 +260,16 @@ class StoreProvider extends ChangeNotifier {
       final rawWish = prefs.getStringList(_wishlistKey);
       if (rawWish != null) {
         _wishlistIds = rawWish.toSet();
+      }
+      final rawWishProducts = prefs.getString(_wishlistProductsKey);
+      if (rawWishProducts != null && rawWishProducts.isNotEmpty) {
+        final decoded = jsonDecode(rawWishProducts);
+        if (decoded is List) {
+          _wishlistProducts = decoded
+              .whereType<Map<String, dynamic>>()
+              .map(Product.fromJson)
+              .toList();
+        }
       }
       final rawAddr = prefs.getString(_addressKey);
       if (rawAddr != null && rawAddr.isNotEmpty) {
@@ -260,6 +306,10 @@ class StoreProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_wishlistKey, _wishlistIds.toList());
+      await prefs.setString(
+        _wishlistProductsKey,
+        jsonEncode(_wishlistProducts.map((p) => p.toJson()).toList()),
+      );
     } catch (_) {}
   }
 

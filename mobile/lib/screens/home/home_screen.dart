@@ -8,8 +8,10 @@ import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
 import '../../services/catalog_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/store_service.dart';
 import '../../widgets/product_card.dart';
+import '../../widgets/server_settings_dialog.dart';
 import '../cart/cart_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../orders/orders_screen.dart';
@@ -46,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late Future<HomeFeed> _feedFuture;
   int _tabIndex = 2; // 0: Products, 1: Wishlist, 2: Home, 3: Orders, 4: Profile
+  int _ordersReturnTab = 2;
   String? _selectedProductsCategory;
 
   final PageController _heroController = PageController();
@@ -158,13 +161,24 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            icon: const Icon(
-              Icons.notifications_none,
-              color: AppTheme.textDark,
-            ),
-            onPressed: _showNotificationsSheet,
+          ListenableBuilder(
+            listenable: NotificationService.instance,
+            builder: (context, _) {
+              final unread = NotificationService.instance.unreadCount;
+              return IconButton(
+                tooltip: 'Notifications',
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(unread > 9 ? '9+' : '$unread'),
+                  backgroundColor: AppTheme.primary,
+                  child: const Icon(
+                    Icons.notifications_none,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+                onPressed: _showNotificationsSheet,
+              );
+            },
           ),
         ],
       ),
@@ -196,10 +210,38 @@ class _HomeScreenState extends State<HomeScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: AppTheme.muted),
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Server: ${ApiConfig.baseUrl}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
                     const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _refresh,
-                      child: const Text('Retry'),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        ElevatedButton(
+                          onPressed: _refresh,
+                          child: const Text('Retry'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final changed = await showServerSettingsDialog(
+                              context,
+                            );
+                            if (changed && mounted) {
+                              _refresh();
+                            }
+                          },
+                          icon: const Icon(Icons.dns_outlined, size: 18),
+                          label: const Text('Change Server'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -232,18 +274,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 storeProvider: _storeProvider,
                 authProvider: widget.authProvider,
                 onExplore: () => setState(() => _tabIndex = 0),
+                onBack: () => setState(() => _tabIndex = 4),
               );
             case 3:
               return OrdersScreen(
                 storeProvider: _storeProvider,
                 authProvider: widget.authProvider,
-                onBackToHome: () => setState(() => _tabIndex = 2),
+                onBackToHome: () => setState(() {
+                  _tabIndex = _ordersReturnTab;
+                  _ordersReturnTab = 2;
+                }),
               );
             case 4:
               return ProfileScreen(
                 authProvider: widget.authProvider,
                 storeProvider: _storeProvider,
-                onOpenOrders: () => setState(() => _tabIndex = 3),
+                onOpenOrders: () => setState(() {
+                  _ordersReturnTab = 4;
+                  _tabIndex = 3;
+                }),
                 onOpenWishlist: () => setState(() => _tabIndex = 1),
               );
             case 2:
@@ -474,7 +523,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               'Shop by Category',
               style: TextStyle(
-                fontSize: 19,
+                fontFamily: 'Georgia',
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.textDark,
               ),
@@ -482,21 +532,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 165,
+            height: 215,
             child: ListView.separated(
               controller: _categoryScrollController,
               scrollDirection: Axis.horizontal,
               itemCount: tiles.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (_, idx) {
                 final tile = tiles[idx];
                 final url = ApiConfig.resolveMediaUrl(tile.image);
                 return GestureDetector(
                   onTap: () => _openCategory(tile.category),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                     child: SizedBox(
-                      width: 128,
+                      width: 152,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -522,26 +572,56 @@ class _HomeScreenState extends State<HomeScreen> {
                               gradient: LinearGradient(
                                 begin: Alignment.bottomCenter,
                                 end: Alignment.topCenter,
+                                stops: const [0.0, 0.45, 1.0],
                                 colors: [
-                                  Colors.black.withValues(alpha: 0.72),
+                                  Colors.black.withValues(alpha: 0.85),
+                                  Colors.black.withValues(alpha: 0.22),
                                   Colors.transparent,
                                 ],
                               ),
                             ),
                           ),
                           Positioned(
-                            left: 10,
-                            right: 10,
-                            bottom: 10,
-                            child: Text(
-                              tile.category,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
+                            left: 14,
+                            right: 12,
+                            bottom: 14,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 22,
+                                  height: 2.5,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.secondary,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        tile.category,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontFamily: 'Georgia',
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      color: AppTheme.secondary,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -648,7 +728,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _navItem(
                 4,
                 Icons.person_outline,
-                widget.authProvider.isAuthenticated ? 'Profile' : 'Login',
+                'Profile',
               ),
             ],
           ),
@@ -661,7 +741,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = _tabIndex == index;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _tabIndex = index),
+        onTap: () => setState(() {
+          if (index == 3) _ordersReturnTab = 2;
+          _tabIndex = index;
+        }),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

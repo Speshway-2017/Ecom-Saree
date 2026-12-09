@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "863184101673",
+    "project_id": "savitri-sarees",
+    "storage_bucket": "savitri-sarees.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:863184101673:android:ce0f9d725ef840659c9738",
+        "android_client_info": {
+          "package_name": "com.speshway.saree"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpxcfOsyXCGZJpzj8Gzp3QZTN89mNsd0U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
+

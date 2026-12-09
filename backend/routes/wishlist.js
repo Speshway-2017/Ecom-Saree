@@ -8,8 +8,18 @@ export default function register({ app, getDb, authMiddleware, getWishlists, set
       const db = getDb();
       if (db) {
         const items = await db.collection("wishlist").find({ user: req.user.email }).toArray();
-        const productIds = items.map((i) => i.productId);
-        const products = await db.collection("products").find({ id: { $in: productIds } }).toArray();
+        const rawIds = items.map((i) => i.productId).filter((v) => v !== undefined && v !== null);
+        const expandedIds = [
+          ...new Set([
+            ...rawIds.map((v) => String(v)),
+            ...rawIds
+              .filter((v) => /^\d+$/.test(String(v)))
+              .map((v) => Number(v)),
+          ]),
+        ];
+        const products = expandedIds.length
+          ? await db.collection("products").find({ id: { $in: expandedIds } }).toArray()
+          : [];
         return res.json(products);
       }
       const wishlists = getWishlists();
@@ -43,6 +53,23 @@ export default function register({ app, getDb, authMiddleware, getWishlists, set
         setWishlists(wishlists);
         saveWishlists();
       }
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed" });
+    }
+  });
+
+  router.delete("/", authMiddleware, async (req, res) => {
+    try {
+      const db = getDb();
+      if (db) {
+        await db.collection("wishlist").deleteMany({ user: req.user.email });
+        return res.json({ success: true });
+      }
+      const wishlists = getWishlists();
+      wishlists[req.user.email] = [];
+      setWishlists(wishlists);
+      saveWishlists();
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: "Failed" });

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import 'customer_support_screen.dart';
 import 'personal_details_screen.dart';
+import 'privacy_policy_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final AuthProvider authProvider;
@@ -186,15 +188,22 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.support_agent_outlined,
                     title: 'Customer Support',
                     subtitle: '5–6 Day Delivery • Easy 7-day returns',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Support: contact@savitrisarees.com',
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CustomerSupportScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  _menuTile(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Privacy Policy & Terms',
+                    subtitle: 'Data protection and terms of service',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PrivacyPolicyScreen(),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -214,6 +223,55 @@ class ProfileScreen extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppTheme.border),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Delete Account'),
+                    content: const Text(
+                      'Are you sure you want to permanently delete your account? This action cannot be undone.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.error,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true || !context.mounted) return;
+                try {
+                  await authProvider.deleteAccount();
+                  if (!context.mounted) return;
+                  Navigator.of(context)
+                      .pushNamedAndRemoveUntil('/login', (_) => false);
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
+                }
+              },
+              icon: const Icon(
+                Icons.delete_forever_outlined,
+                size: 18,
+                color: AppTheme.error,
+              ),
+              label: const Text(
+                'Delete Account',
+                style: TextStyle(color: AppTheme.error),
               ),
             ),
           ],

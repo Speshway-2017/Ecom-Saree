@@ -13,6 +13,7 @@ import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/splash/splash_screen.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
+import 'services/notification_service.dart';
 import 'services/store_service.dart';
 
 class _AppScrollBehavior extends MaterialScrollBehavior {
@@ -65,6 +66,7 @@ class _SavitriSareeAppState extends State<SavitriSareeApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Savitri Saree Mandir',
+      navigatorKey: NotificationService.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       scrollBehavior: const _AppScrollBehavior(),

@@ -110,6 +110,31 @@ const Checkout = () => {
     return Object.keys(newErrors).length === 0;
   };
   
+  const loadRazorpayScript = (): Promise<boolean> => {
+    if ((window as any).Razorpay) {
+      setRazorpayLoaded(true);
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const existing = document.querySelector(
+        'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+      );
+      if (existing) existing.remove();
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => {
+        setRazorpayLoaded(true);
+        resolve(true);
+      };
+      script.onerror = () => {
+        setRazorpayLoaded(false);
+        resolve(false);
+      };
+      document.body.appendChild(script);
+    });
+  };
+
   useEffect(() => {
     const t = getToken();
     if (!t) { navigate(`/login?redirect=${encodeURIComponent("/checkout")}`); return; }
@@ -129,15 +154,7 @@ const Checkout = () => {
     }).catch(() => {});
     
     // Load Razorpay script
-    if (!(window as any).Razorpay) {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.async = true;
-      script.onload = () => setRazorpayLoaded(true);
-      document.body.appendChild(script);
-    } else {
-      setRazorpayLoaded(true);
-    }
+    loadRazorpayScript();
   }, [navigate]);
 
   const subtotal = useMemo(() => items.reduce((s, it) => s + Number(it.product.price || 0) * it.quantity, 0), [items]);
@@ -589,7 +606,7 @@ const Checkout = () => {
                   <span className="font-serif text-xl sm:text-2xl font-bold text-primary">₹{total.toLocaleString()}</span>
                 </div>
               </div>
-              <Button size="lg" className="w-full h-11 rounded-xl uppercase tracking-wider text-xs sm:text-sm font-semibold" disabled={pmethod === "razorpay" && !razorpayLoaded} onClick={async () => {
+              <Button size="lg" className="w-full h-11 rounded-xl uppercase tracking-wider text-xs sm:text-sm font-semibold" onClick={async () => {
               // Validate all fields before proceeding
               if (!validateAllFields()) {
                 setEditingAddress(true);
@@ -603,6 +620,11 @@ const Checkout = () => {
               }
               
               if (pmethod === "razorpay") {
+                const loaded = await loadRazorpayScript();
+                if (!loaded) {
+                  toast.error("Unable to reach Razorpay. Check your internet connection or use Cash on Delivery.");
+                  return;
+                }
                 // Handle Razorpay payment
                 try {
                   // Create Razorpay order

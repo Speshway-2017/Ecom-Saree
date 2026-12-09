@@ -6,7 +6,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
-import '../cart/cart_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthProvider authProvider;
@@ -105,70 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _openCart() {
-    final store = widget.storeProvider;
-    if (store == null) {
-      Navigator.of(context).pushReplacementNamed('/home');
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CartScreen(
-          storeProvider: store,
-          authProvider: widget.authProvider,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCartFab() {
-    Widget fabWithCount(int count) {
-      return FloatingActionButton(
-        onPressed: _openCart,
-        backgroundColor: AppTheme.primary,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const Icon(Icons.shopping_cart_outlined),
-            if (count > 0)
-              Positioned(
-                right: -8,
-                top: -8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.secondary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    style: const TextStyle(
-                      color: AppTheme.textDark,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
-    final store = widget.storeProvider;
-    if (store == null) return fabWithCount(0);
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => fabWithCount(store.cartCount),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.of(context).padding.top;
@@ -177,7 +112,6 @@ class _LoginScreenState extends State<LoginScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppTheme.background,
-        floatingActionButton: _buildCartFab(),
         body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -191,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         top: 0,
                         left: 0,
                         right: 0,
-                        height: 310 + topInset,
+                        height: 340 + topInset,
                         child: Container(
                           decoration: const BoxDecoration(
                             color: Color(0xFF2B0D13),
@@ -208,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 child: Image.asset(
                                   'assets/images/onboarding-1.jpg',
                                   fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
+                                  alignment: const Alignment(0.36, -1.0),
                                   errorBuilder: (_, _, _) =>
                                       const SizedBox.shrink(),
                                 ),
@@ -242,105 +176,42 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.background,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: AppTheme.secondary.withValues(
-                                        alpha: 0.75,
-                                      ),
-                                      width: 1.5,
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: TextButton.icon(
+                                  onPressed: () => Navigator.of(
+                                    context,
+                                  ).pushReplacementNamed('/home'),
+                                  icon: const Text(
+                                    'Guest',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
                                     ),
                                   ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Transform.scale(
-                                    scale: 1.08,
-                                    child: Image.asset(
-                                      'assets/images/savitri-logo.jpg',
-                                      fit: BoxFit.cover,
+                                  label: const Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
                                     ),
                                   ),
                                 ),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: Colors.white24),
-                                  ),
-                                  child: TextButton.icon(
-                                    onPressed: () => Navigator.of(
-                                      context,
-                                    ).pushReplacementNamed('/home'),
-                                    icon: const Text(
-                                      'Guest',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    label: const Icon(
-                                      Icons.chevron_right,
-                                      size: 18,
-                                    ),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 7,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                            Row(
-                              children: [
-                                Container(
-                                  width: 22,
-                                  height: 2,
-                                  color: AppTheme.secondary,
-                                ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'SAVITRI SAREE MANDIR',
-                                  style: TextStyle(
-                                    color: AppTheme.secondary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 2.2,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Welcome Back',
-                              style: TextStyle(
-                                fontFamily: 'Georgia',
-                                fontSize: 30,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Sign in to continue your handloom shopping',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
                             Expanded(
                               child: Center(
                                 child: Column(
@@ -348,6 +219,74 @@ class _LoginScreenState extends State<LoginScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    Center(
+                                      child: Container(
+                                        width: 84,
+                                        height: 84,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.background,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: AppTheme.secondary
+                                                .withValues(alpha: 0.75),
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: Transform.scale(
+                                          scale: 1.08,
+                                          child: Image.asset(
+                                            'assets/images/savitri-logo.jpg',
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 22,
+                                          height: 2,
+                                          color: AppTheme.secondary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        const Text(
+                                          'SAVITRI SAREE MANDIR',
+                                          style: TextStyle(
+                                            color: AppTheme.secondary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 2.2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      'Welcome Back',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'Georgia',
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Sign in to continue your handloom shopping',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
                                     Container(
                                       padding: const EdgeInsets.fromLTRB(
                                         20,

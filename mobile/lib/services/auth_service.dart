@@ -14,6 +14,8 @@ class AuthService {
 
   AuthService(this._api);
 
+  ApiClient get apiClient => _api;
+
   Future<AuthResult> login({
     required String email,
     required String password,
@@ -125,5 +127,9 @@ class AuthService {
       return data['message'] as String;
     }
     return 'If an account exists for that email, a reset link has been sent.';
+  }
+
+  Future<void> deleteAccount(String token) async {
+    await _api.delete('/api/auth/me', token: token);
   }
 }

@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/token_storage.dart';
 import '../models/user.dart';
+import '../services/analytics_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 
 enum BootstrapDestination {
   onboarding,
@@ -46,6 +48,10 @@ class AuthProvider extends ChangeNotifier {
         _token = savedToken;
         _user = me;
         notifyListeners();
+        NotificationService.instance.syncWithBackend(
+          authService.apiClient,
+          savedToken,
+        );
         return BootstrapDestination.home;
       } on ApiException catch (e) {
         if (e.statusCode == 401 || e.statusCode == 403) {
@@ -88,6 +94,12 @@ class AuthProvider extends ChangeNotifier {
         // Keep login user payload if /me is temporarily unavailable.
       }
       notifyListeners();
+      NotificationService.instance.syncWithBackend(
+        authService.apiClient,
+        result.token,
+      );
+      await NotificationService.instance.notifyLoginSuccess(_user?.name);
+      await AnalyticsService.instance.logLogin();
     } finally {
       _setLoading(false);
     }
@@ -109,6 +121,12 @@ class AuthProvider extends ChangeNotifier {
       _token = result.token;
       _user = result.user;
       notifyListeners();
+      NotificationService.instance.syncWithBackend(
+        authService.apiClient,
+        result.token,
+      );
+      await NotificationService.instance.notifyRegisterSuccess(_user?.name);
+      await AnalyticsService.instance.logSignUp();
     } finally {
       _setLoading(false);
     }
@@ -157,6 +175,23 @@ class AuthProvider extends ChangeNotifier {
     _token = null;
     _user = null;
     notifyListeners();
+  }
+
+  Future<void> deleteAccount() async {
+    final activeToken = _token;
+    if (activeToken == null || activeToken.isEmpty) {
+      throw const ApiException('Please login to delete your account.');
+    }
+    _setLoading(true);
+    try {
+      await authService.deleteAccount(activeToken);
+      await tokenStorage.clearToken();
+      _token = null;
+      _user = null;
+      notifyListeners();
+    } finally {
+      _setLoading(false);
+    }
   }
 
   void _setLoading(bool value) {

@@ -26,8 +26,10 @@ class ApiClient {
 
   String get _baseUrl => baseUrlOverride ?? ApiConfig.baseUrl;
 
-  Future<dynamic> get(String path, {String? token}) =>
-      _send(() => _client.get(Uri.parse('$_baseUrl$path'), headers: _headers(token)));
+  Future<dynamic> get(String path, {String? token}) => _send(
+    (baseUrl) =>
+        _client.get(Uri.parse('$baseUrl$path'), headers: _headers(token)),
+  );
 
   Future<dynamic> post(
     String path, {
@@ -35,8 +37,8 @@ class ApiClient {
     String? token,
   }) =>
       _send(
-        () => _client.post(
-          Uri.parse('$_baseUrl$path'),
+        (baseUrl) => _client.post(
+          Uri.parse('$baseUrl$path'),
           headers: _headers(token),
           body: body != null ? jsonEncode(body) : null,
         ),
@@ -48,39 +50,81 @@ class ApiClient {
     String? token,
   }) =>
       _send(
-        () => _client.put(
-          Uri.parse('$_baseUrl$path'),
+        (baseUrl) => _client.put(
+          Uri.parse('$baseUrl$path'),
           headers: _headers(token),
           body: body != null ? jsonEncode(body) : null,
         ),
       );
 
-  Future<dynamic> delete(String path, {String? token}) =>
-      _send(() => _client.delete(Uri.parse('$_baseUrl$path'), headers: _headers(token)));
+  Future<dynamic> delete(String path, {String? token}) => _send(
+    (baseUrl) =>
+        _client.delete(Uri.parse('$baseUrl$path'), headers: _headers(token)),
+  );
 
-  Future<dynamic> _send(Future<http.Response> Function() requestFn) async {
+  Future<dynamic> _send(
+    Future<http.Response> Function(String baseUrl) requestFn,
+  ) async {
+    final initialUrl = _baseUrl;
     try {
-      final response = await requestFn().timeout(ApiConfig.timeout);
+      final response = await requestFn(initialUrl).timeout(ApiConfig.timeout);
       return _decodeResponse(response);
     } on SocketException {
-      throw const ApiException(
-        'Cannot reach the server. Check your connection or backend URL.',
-      );
+      return _retryWithDiscoveredServer(requestFn, initialUrl);
     } on http.ClientException {
-      throw const ApiException(
-        'Cannot reach the server. Check your connection or backend URL.',
-      );
+      return _retryWithDiscoveredServer(requestFn, initialUrl);
     } on TimeoutException {
-      throw const ApiException('Server request timed out. Please try again.');
+      return _retryWithDiscoveredServer(
+        requestFn,
+        initialUrl,
+        timedOut: true,
+      );
     } on FormatException {
       throw const ApiException('Invalid response format from server.');
     }
+  }
+
+  Future<dynamic> _retryWithDiscoveredServer(
+    Future<http.Response> Function(String baseUrl) requestFn,
+    String failedUrl, {
+    bool timedOut = false,
+  }) async {
+    if (baseUrlOverride == null) {
+      final discovered = await ApiConfig.discoverReachableUrl(
+        excludeUrl: failedUrl,
+      );
+      if (discovered != null) {
+        try {
+          final response =
+              await requestFn(discovered).timeout(ApiConfig.timeout);
+          return _decodeResponse(response);
+        } on SocketException {
+          // Fall through to standard error.
+        } on http.ClientException {
+          // Fall through to standard error.
+        } on TimeoutException {
+          throw const ApiException(
+            'Server request timed out. Please try again.',
+          );
+        } on FormatException {
+          throw const ApiException('Invalid response format from server.');
+        }
+      }
+    }
+
+    if (timedOut) {
+      throw const ApiException('Server request timed out. Please try again.');
+    }
+    throw const ApiException(
+      'Cannot reach the server. Check your connection or backend URL.',
+    );
   }
 
   Map<String, String> _headers(String? token) {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
     };
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';

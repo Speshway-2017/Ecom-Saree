@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
+import WebPushNotifications from "./components/WebPushNotifications";
 import { getRole } from "@/lib/auth";
 
 function ScrollToTop() {
@@ -48,6 +49,7 @@ import OrderTracking from "./pages/OrderTracking";
 import TrackOrder from "./pages/TrackOrder";
 import NotFound from "./pages/NotFound";
 import Orders from "./pages/Orders";
+import AccountDeletion from "./pages/AccountDeletion";
 
 const queryClient = new QueryClient();
 
@@ -64,6 +66,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <WebPushNotifications />
       <BrowserRouter>
         <ScrollToTop />
         <Layout>
@@ -93,6 +96,7 @@ const App = () => (
           <Route path="/pages/:slug" element={<PageView />} />
           <Route path="/order/:id" element={<OrderTracking />} />
           <Route path="/track-order" element={<TrackOrder />} />
+          <Route path="/account-deletion" element={<AccountDeletion />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

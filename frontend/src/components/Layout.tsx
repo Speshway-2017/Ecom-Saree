@@ -402,9 +402,11 @@ const Layout = ({ children }: LayoutProps) => {
                   <Link to="/cart" className="hidden md:inline-flex">
                     <Button variant="ghost" size="icon" className="relative">
                       <ShoppingCart className="h-5 w-5" />
-                      <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                        {cartCount}
-                      </span>
+                      {cartCount > 0 && (
+                        <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
+                          {cartCount > 99 ? "99+" : cartCount}
+                        </span>
+                      )}
                     </Button>
                   </Link>
                 )}
@@ -613,6 +615,15 @@ const Layout = ({ children }: LayoutProps) => {
                     </Link>
                   </li>
                 ))}
+                <li>
+                  <Link
+                    to="/account-deletion"
+                    className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-secondary shrink-0" />
+                    <span>Account Deletion</span>
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

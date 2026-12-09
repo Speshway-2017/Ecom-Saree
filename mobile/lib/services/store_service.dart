@@ -29,6 +29,16 @@ class StoreService {
     await _api.delete('/api/cart', token: token);
   }
 
+  Future<List<Product>> fetchWishlistProducts(String token) async {
+    final res = await _api.get('/api/wishlist', token: token);
+    if (res is! List) return const [];
+    return res
+        .whereType<Map<String, dynamic>>()
+        .map(Product.fromJson)
+        .where((p) => p.id.isNotEmpty)
+        .toList();
+  }
+
   Future<List<String>> fetchWishlistIds(String token) async {
     final res = await _api.get('/api/wishlist', token: token);
     if (res is! List) return const [];

@@ -246,37 +246,37 @@ const AdminOrders = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[140px]">Order ID</TableHead>
-                <TableHead>Tracking ID</TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead className="text-center">Items</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Manage</TableHead>
+                <TableHead className="w-[150px] text-left">Order ID</TableHead>
+                <TableHead className="w-[150px] text-left">Tracking ID</TableHead>
+                <TableHead className="text-left">User</TableHead>
+                <TableHead className="w-[130px] text-left">Date</TableHead>
+                <TableHead className="w-[80px] text-center">Items</TableHead>
+                <TableHead className="w-[120px] text-right">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedOrders.map((o) => {
                 const total = (o.items || []).reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 0)), 0);
                 return (
-                  <TableRow key={o.id}>
-                    <TableCell className="font-mono text-xs max-w-[140px] truncate" title={o.id}>{o.id}</TableCell>
-                    <TableCell className="whitespace-nowrap">
+                  <TableRow
+                    key={o.id}
+                    onClick={() => navigate(`/order/${encodeURIComponent(o.id)}`)}
+                    className="cursor-pointer hover:bg-muted/40 transition-colors"
+                  >
+                    <TableCell className="w-[150px] font-mono text-xs max-w-[150px] truncate" title={o.id}>{o.id}</TableCell>
+                    <TableCell className="w-[150px] whitespace-nowrap">
                       {o.trackingId ? (
                         <span className="font-mono text-xs font-semibold">{o.trackingId}</span>
                       ) : (
                         <span className="text-muted-foreground text-xs">N/A</span>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[190px] truncate text-sm" title={o.user}>{o.user}</TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                    <TableCell className="max-w-[220px] truncate text-sm" title={o.user}>{o.user}</TableCell>
+                    <TableCell className="w-[130px] whitespace-nowrap text-xs text-muted-foreground">
                       {new Date(o.createdAt || Date.now()).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                     </TableCell>
-                    <TableCell className="text-center text-sm">{o.items?.length || 0}</TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">₹{total.toLocaleString()}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <Button size="sm" variant="outline" asChild><a href={`/order/${o.id}`}>Manage</a></Button>
-                    </TableCell>
+                    <TableCell className="w-[80px] text-center text-sm tabular-nums">{o.items?.length || 0}</TableCell>
+                    <TableCell className="w-[120px] text-right font-semibold tabular-nums whitespace-nowrap">₹{total.toLocaleString()}</TableCell>
                   </TableRow>
                 );
               })}

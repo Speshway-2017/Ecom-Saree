@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ImagePlus, Star, CheckCircle2, Circle, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, ImagePlus, Star, CheckCircle2, Circle, ChevronDown, ChevronUp } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/components/ui/sonner";
 import { authFetch, getRole } from "@/lib/auth";
@@ -102,25 +102,27 @@ const OrderTracking = () => {
 
   return (
     <div className="container px-4 py-8">
-      <div className="flex items-center justify-between mb-4 gap-4">
-        <div>
-          <h1 className="font-serif text-2xl md:text-3xl font-bold" title={order.id}>
-            Order #{String(order.id).slice(0, 8).toUpperCase()}
-          </h1>
-          <div className="text-sm text-muted-foreground mt-1">Each item has its own tracking ID and status below.</div>
-        </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden text-sm text-muted-foreground sm:block">
-              {new Date(order.createdAt || Date.now()).toLocaleString()}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(role === "admin" ? "/admin/orders" : "/orders")}
-            >
-              Back to Orders
-            </Button>
+      <div className="mb-5 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate(role === "admin" ? "/admin/orders" : "/orders")}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label="Back to orders"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Orders</span>
+        </button>
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <h1 className="font-serif text-2xl md:text-3xl font-bold" title={order.id}>
+              Order #{String(order.id).slice(0, 8).toUpperCase()}
+            </h1>
+            <div className="text-sm text-muted-foreground mt-1">Each item has its own tracking ID and status below.</div>
           </div>
+          <div className="hidden text-sm text-muted-foreground sm:block shrink-0">
+            {new Date(order.createdAt || Date.now()).toLocaleString()}
+          </div>
+        </div>
       </div>
 
       {/* Mobile: Customer & Shipping card - always visible so address is shown without expanding */}
@@ -174,10 +176,17 @@ const OrderTracking = () => {
           const canEdit = role === "admin";
           return (
             <div key={it.productId} className="border rounded-lg p-4">
-              <button
-                type="button"
-                className="w-full text-left"
+              <div
+                role="button"
+                tabIndex={0}
+                className="w-full text-left cursor-pointer"
                 onClick={() => setExpandedItems((prev) => ({ ...prev, [it.productId]: !(prev[it.productId] ?? false) }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setExpandedItems((prev) => ({ ...prev, [it.productId]: !(prev[it.productId] ?? false) }));
+                  }
+                }}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-3 min-w-0">
                 <div className="flex items-start gap-2 sm:gap-3 min-w-0">
@@ -252,66 +261,66 @@ const OrderTracking = () => {
                   </div>
                 </div>
               </div>
-              </button>
+              </div>
 
-              {/* Desktop / wide screens: horizontal stages */}
-              <div className="hidden md:flex items-center">
+              {/* Desktop / wide screens: responsive horizontal stages */}
+              <div className="hidden md:flex items-center w-full mt-2 pt-3 border-t">
                 {stages.map((s, i) => {
                   const done = Boolean(progress[s]);
                   const prevDone = i === 0 || Boolean(progress[stages[i - 1]]);
-                  const isNext = !done && prevDone;
                   return (
-                    <div key={s} className="flex items-center">
-                      <div className="flex flex-col items-center w-32">
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            checked={done}
-                            disabled={!canEdit || done || !prevDone}
-                            onCheckedChange={async (checkedVal) => {
-                              const checked = checkedVal === true;
-                              if (!canEdit || !checked) return;
-                              const optimisticTime = Date.now();
-                              setOrder((prev) => {
-                                if (!prev) return prev;
-                                const items = prev.items.map((x) => {
-                                  if (x.productId !== it.productId) return x;
-                                  const prog = { ...(x.progress || {}) };
-                                  prog[s] = optimisticTime;
-                                  return { ...x, progress: prog };
-                                });
-                                let overall: string = prev.status;
-                                for (let k = stages.length - 1; k >= 0; k--) {
-                                  if (items.some((xi) => Boolean((xi.progress || {})[stages[k]]))) { overall = stages[k]; break; }
-                                }
-                                return { ...prev, items, status: overall };
+                    <div
+                      key={s}
+                      className={`flex items-center ${i < stages.length - 1 ? "flex-1 min-w-0" : "shrink-0"}`}
+                    >
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Checkbox
+                          checked={done}
+                          disabled={!canEdit || done || !prevDone}
+                          onCheckedChange={async (checkedVal) => {
+                            const checked = checkedVal === true;
+                            if (!canEdit || !checked) return;
+                            const optimisticTime = Date.now();
+                            setOrder((prev) => {
+                              if (!prev) return prev;
+                              const items = prev.items.map((x) => {
+                                if (x.productId !== it.productId) return x;
+                                const prog = { ...(x.progress || {}) };
+                                prog[s] = optimisticTime;
+                                return { ...x, progress: prog };
                               });
-                              try {
-                                const res = await authFetch(`/api/admin/orders/${order.id}/item/${it.productId}`, {
-                                  method: "PUT",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ stage: s }),
-                                });
-                                if (res.ok) {
-                                  toast(`Status updated: ${human(s)}`);
-                                } else {
-                                  toast("Update failed; refreshing");
-                                  const url = role === "admin" ? `/api/admin/orders/${order.id}` : `/api/orders/${order.id}`;
-                                  const ref = await authFetch(url);
-                                  if (ref.ok) setOrder(await ref.json());
-                                }
-                              } catch {
+                              let overall: string = prev.status;
+                              for (let k = stages.length - 1; k >= 0; k--) {
+                                if (items.some((xi) => Boolean((xi.progress || {})[stages[k]]))) { overall = stages[k]; break; }
+                              }
+                              return { ...prev, items, status: overall };
+                            });
+                            try {
+                              const res = await authFetch(`/api/admin/orders/${order.id}/item/${it.productId}`, {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ stage: s }),
+                              });
+                              if (res.ok) {
+                                toast(`Status updated: ${human(s)}`);
+                              } else {
                                 toast("Update failed; refreshing");
                                 const url = role === "admin" ? `/api/admin/orders/${order.id}` : `/api/orders/${order.id}`;
                                 const ref = await authFetch(url);
                                 if (ref.ok) setOrder(await ref.json());
                               }
-                            }}
-                          />
-                          <span className="text-xs">{human(s)}</span>
-                        </div>
+                            } catch {
+                              toast("Update failed; refreshing");
+                              const url = role === "admin" ? `/api/admin/orders/${order.id}` : `/api/orders/${order.id}`;
+                              const ref = await authFetch(url);
+                              if (ref.ok) setOrder(await ref.json());
+                            }
+                          }}
+                        />
+                        <span className="text-xs font-medium whitespace-nowrap">{human(s)}</span>
                       </div>
                       {i < stages.length - 1 && (
-                        <div className={`h-[4px] w-16 md:w-24 rounded ${i < maxIdx ? "bg-green-600" : "bg-muted"}`}></div>
+                        <div className={`h-[3px] flex-1 mx-2.5 rounded ${i < maxIdx ? "bg-green-600" : "bg-muted"}`} />
                       )}
                     </div>
                   );
@@ -443,11 +452,6 @@ const OrderTracking = () => {
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Shipping</span><span className="font-medium">{shippingCharge === 0 ? "FREE" : `₹${shippingCharge.toLocaleString()}`}</span></div>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Tax</span><span className="font-medium">₹{(taxAmount || 0).toLocaleString()}</span></div>
         <div className="flex justify-between text-base font-semibold pt-2 border-t"><span>Total</span><span>₹{total.toLocaleString()}</span></div>
-      </div>
-
-      <div className="mt-6 flex items-center gap-2">
-        <Button onClick={downloadInvoice}>Download Invoice (PDF)</Button>
-        <Button variant="secondary" onClick={() => navigate(-1)}>Back</Button>
       </div>
     </div>
   );

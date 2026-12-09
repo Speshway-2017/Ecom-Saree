@@ -1,4 +1,5 @@
 import express from "express";
+import { sendPushToTopic, sendPushToUser } from "../utils/fcm.js";
 
 export default function register({ app, getDb, authMiddleware, adminOnly, getOrders, setOrders, saveOrders }) {
   const router = express.Router();
@@ -46,20 +47,37 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
       if (!status) return res.status(400).json({ error: "status required" });
       const db = getDb();
       if (db) {
-        const r = await db.collection("orders").updateOne({ $or: [{ id }, { _id: id }] }, { $set: { status } });
-        if (!r.matchedCount) return res.status(404).json({ error: "Not found" });
+        const existing = await db.collection("orders").findOne({ $or: [{ id }, { _id: id }] });
+        if (!existing) return res.status(404).json({ error: "Not found" });
+        await db.collection("orders").updateOne({ $or: [{ id }, { _id: id }] }, { $set: { status } });
+        sendPushToUser({
+          db,
+          email: existing.user,
+          title: `Order #${existing.id || id} Update`,
+          body: `Your order status is now ${String(status).toUpperCase()}.`,
+          data: { type: "order", orderId: existing.id || id, status },
+        });
         return res.json({ success: true });
       }
       const orders = getOrders();
       let updated = false;
+      let targetEmail = null;
       for (const email of Object.keys(orders)) {
         const list = Array.isArray(orders[email]) ? orders[email] : [];
         const idx = list.findIndex((o) => o.id === id);
-        if (idx >= 0) { list[idx].status = status; orders[email] = list; updated = true; break; }
+        if (idx >= 0) { list[idx].status = status; orders[email] = list; updated = true; targetEmail = email; break; }
       }
       if (!updated) return res.status(404).json({ error: "Not found" });
       setOrders(orders);
       saveOrders();
+      if (targetEmail) {
+        sendPushToUser({
+          email: targetEmail,
+          title: `Order #${id} Update`,
+          body: `Your order status is now ${String(status).toUpperCase()}.`,
+          data: { type: "order", orderId: id, status },
+        });
+      }
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: "Failed" });
@@ -93,10 +111,19 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
         items[idx].progress = progress;
         const nextStatus = STAGES.findLast((s) => progress[s]) || order.status;
         await db.collection("orders").updateOne({ $or: [{ id }, { _id: id }] }, { $set: { items, status: nextStatus } });
+        sendPushToUser({
+          db,
+          email: order.user,
+          title: `Order #${order.id || id} Update`,
+          body: `Your order status is now ${String(nextStatus).toUpperCase()}.`,
+          data: { type: "order", orderId: order.id || id, status: nextStatus },
+        });
         return res.json({ success: true });
       }
       const orders = getOrders();
       let found = false;
+      let targetEmail = null;
+      let updatedStatus = stage;
       for (const email of Object.keys(orders)) {
         const list = Array.isArray(orders[email]) ? orders[email] : [];
         const oIdx = list.findIndex((o) => o.id === id);
@@ -120,13 +147,52 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
           setOrders(orders);
           saveOrders();
           found = true;
+          targetEmail = email;
+          updatedStatus = nextStatus;
           break;
         }
       }
       if (!found) return res.status(404).json({ error: "Not found" });
+      if (targetEmail) {
+        sendPushToUser({
+          email: targetEmail,
+          title: `Order #${id} Update`,
+          body: `Your order status is now ${String(updatedStatus).toUpperCase()}.`,
+          data: { type: "order", orderId: id, status: updatedStatus },
+        });
+      }
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: "Failed" });
+    }
+  });
+
+  router.post("/notify", authMiddleware, adminOnly, async (req, res) => {
+    try {
+      const { email, title, body } = req.body || {};
+      if (!title || !body) {
+        return res.status(400).json({ error: "title and body required" });
+      }
+      const db = getDb();
+      if (typeof email === "string" && email.trim()) {
+        await sendPushToUser({
+          db,
+          email: email.trim().toLowerCase(),
+          title: String(title).trim(),
+          body: String(body).trim(),
+          data: { type: "update" },
+        });
+      } else {
+        await sendPushToTopic({
+          topic: "all_users",
+          title: String(title).trim(),
+          body: String(body).trim(),
+          data: { type: "update" },
+        });
+      }
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to send notification" });
     }
   });
 
