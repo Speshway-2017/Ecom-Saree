@@ -198,7 +198,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
           return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity), price: Number(p.price), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
         });
         const orderTrackingId = enriched.length ? enriched[0].trackingId : generateTrackingId();
-        const order = { id: crypto.randomUUID(), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", createdAt: Date.now(), shipping: getLastCheckout()?.[req.user.email] || null };
+        const shippingData = getLastCheckout()?.[req.user.email] || req.body?.shipping || null;
+        const resolvedPaymentMethod = req.body?.paymentMethod || shippingData?.paymentMethod || shippingData?.payment || "cod";
+        const resolvedPaymentStatus = req.body?.paymentStatus || (resolvedPaymentMethod !== "cod" ? "paid" : "pending");
+        const order = { id: crypto.randomUUID(), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
         await db.collection("orders").insertOne(order);
         await db.collection("cart").deleteMany({ user: req.user.email });
         // Decrement product stock in real time
@@ -243,7 +246,10 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
         return { productId: it.productId, trackingId: itemTrackingId, quantity: Number(it.quantity), price: Number(p.price), name: p.name || "", image: (p.images || [])[0] || "", progress: { placed: Date.now() } };
       });
       const orderTrackingId = enriched.length ? enriched[0].trackingId : generateTrackingId();
-      const order = { id: String(Date.now()), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", createdAt: Date.now(), shipping: getLastCheckout()?.[req.user.email] || null };
+      const shippingData = getLastCheckout()?.[req.user.email] || req.body?.shipping || null;
+      const resolvedPaymentMethod = req.body?.paymentMethod || shippingData?.paymentMethod || shippingData?.payment || "cod";
+      const resolvedPaymentStatus = req.body?.paymentStatus || (resolvedPaymentMethod !== "cod" ? "paid" : "pending");
+      const order = { id: String(Date.now()), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
       const orders = getOrders();
       const list = Array.isArray(orders[req.user.email]) ? orders[req.user.email] : [];
       orders[req.user.email] = [order, ...list];

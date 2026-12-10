@@ -63,7 +63,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
 
   router.post("/register", authLimiter, async (req, res) => {
     try {
-      const { email, password, inviteCode, name } = req.body || {};
+      const { email, password, inviteCode, name, phone } = req.body || {};
       if (!email || !password) return res.status(400).json({ error: "Email and password required" });
       const normalizedEmail = normalizeEmail(email);
       if (!normalizedEmail) return res.status(400).json({ error: "Please enter a valid email (letters, numbers, @ and . only)" });
@@ -72,22 +72,29 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
       const nameResult = validateName(name);
       if (name && !nameResult.valid) return res.status(400).json({ error: nameResult.error || "Invalid name" });
       const safeName = nameResult.value;
+      const safePhone = typeof phone === "string" ? phone.replace(/\D/g, "").slice(-10) : "";
       const db = getDb();
       if (db) {
         const exists = await db.collection("users").findOne({ email: normalizedEmail });
         if (exists) return res.status(400).json({ error: "User already exists" });
         const hash = await bcrypt.hash(password, 10);
         const role = Boolean(adminInviteCode) && inviteCode === adminInviteCode ? "admin" : "user";
-        const user = { email: normalizedEmail, password: hash, role, name: safeName, createdAt: Date.now() };
+        const user = { email: normalizedEmail, password: hash, role, name: safeName, ...(safePhone ? { phone: safePhone } : {}), createdAt: Date.now() };
         await db.collection("users").insertOne(user);
         const token = signToken(user);
-        return res.json({ token, user: { email: normalizedEmail, name: safeName, role } });
+        sendPushToAdmins({
+          db,
+          title: "New Customer Registered",
+          body: `${safeName || normalizedEmail} (${normalizedEmail}) joined Savitri Sarees.`,
+          data: { type: "admin_alert", email: normalizedEmail },
+        });
+        return res.json({ token, user: { email: normalizedEmail, name: safeName, role, ...(safePhone ? { phone: safePhone } : {}) } });
       }
       const fileUsers = getFileUsers();
       if (fileUsers.find((u) => u.email === normalizedEmail)) return res.status(400).json({ error: "User already exists" });
       const hash = await bcrypt.hash(password, 10);
       const role = Boolean(adminInviteCode) && inviteCode === adminInviteCode ? "admin" : "user";
-      const user = { email: normalizedEmail, password: hash, role, name: safeName, createdAt: Date.now() };
+      const user = { email: normalizedEmail, password: hash, role, name: safeName, ...(safePhone ? { phone: safePhone } : {}), createdAt: Date.now() };
       fileUsers.push(user);
       setFileUsers(fileUsers);
       saveUsers();
@@ -99,7 +106,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         body: `${safeName || normalizedEmail} (${normalizedEmail}) joined Savitri Sarees.`,
         data: { type: "admin_alert", email: normalizedEmail },
       });
-      res.json({ token, user: { email: normalizedEmail, name: safeName, role } });
+      res.json({ token, user: { email: normalizedEmail, name: safeName, role, ...(safePhone ? { phone: safePhone } : {}) } });
     } catch (e) {
       res.status(500).json({ error: "Registration failed" });
     }
@@ -107,16 +114,66 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
 
   router.post("/login", authLimiter, async (req, res) => {
     try {
-      const { email, password } = req.body || {};
-      if (!email || !password) return res.status(400).json({ error: "Email and password required" });
-      const normalizedEmail = normalizeEmail(email);
-      if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) return res.status(400).json({ error: "Please enter a valid email (letters, numbers, @ and . only)" });
+      const { email, phone, password } = req.body || {};
+      const rawIdentifier = typeof email === "string" && email.trim()
+        ? email.trim()
+        : (typeof phone === "string" ? phone.trim() : "");
+      if (!rawIdentifier || !password) return res.status(400).json({ error: "Email or mobile number and password required" });
+
+      const isEmailInput = rawIdentifier.includes("@");
+      const normalizedEmail = isEmailInput ? normalizeEmail(rawIdentifier) : "";
+      const phoneDigits = !isEmailInput ? rawIdentifier.replace(/\D/g, "").slice(-10) : "";
+
+      if (isEmailInput) {
+        if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
+          return res.status(400).json({ error: "Please enter a valid email (letters, numbers, @ and . only)" });
+        }
+      } else if (phoneDigits.length !== 10) {
+        return res.status(400).json({ error: "Please enter a valid email or 10-digit mobile number" });
+      }
+
       const db = getDb();
       if (db) {
-        const user = await db.collection("users").findOne({ email: normalizedEmail });
+        const phoneVariants = [phoneDigits, `+91${phoneDigits}`, `+91 ${phoneDigits}`, Number(phoneDigits)];
+        const query = isEmailInput
+          ? { email: normalizedEmail }
+          : { phone: { $in: phoneVariants } };
+        let candidates = await db.collection("users").find(query).toArray();
+        let user = null;
+        for (const candidate of candidates) {
+          if (await bcrypt.compare(password, candidate.password)) {
+            user = candidate;
+            break;
+          }
+        }
+        if (!user && !isEmailInput) {
+          const orderMatches = await db
+            .collection("orders")
+            .find({ "shipping.phone": { $in: phoneVariants } }, { projection: { user: 1 } })
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .toArray();
+          const orderEmails = [...new Set(orderMatches.map((o) => o.user).filter(Boolean))];
+          if (orderEmails.length > 0) {
+            candidates = await db.collection("users").find({ email: { $in: orderEmails } }).toArray();
+            for (const candidate of candidates) {
+              if (await bcrypt.compare(password, candidate.password)) {
+                user = candidate;
+                await db.collection("users").updateOne(
+                  { email: candidate.email },
+                  { $set: { phone: phoneDigits } }
+                );
+                break;
+              }
+            }
+          }
+        }
         if (!user) return res.status(401).json({ error: "Invalid credentials" });
-        const valid = await bcrypt.compare(password, user.password);
-        if (!valid) return res.status(401).json({ error: "Invalid credentials" });
+        const now = Date.now();
+        await db.collection("users").updateOne(
+          { email: user.email },
+          { $set: { lastLoginAt: now } }
+        );
         const token = signToken(user);
         sendPushToUser({
           db,
@@ -128,10 +185,17 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         return res.json({ token, user: { email: user.email, role: user.role || "user" } });
       }
       const fileUsers = getFileUsers();
-      const user = fileUsers.find((u) => u.email === normalizedEmail);
+      const user = fileUsers.find((u) => {
+        if (isEmailInput) return u.email === normalizedEmail;
+        const uDigits = typeof u.phone === "string" ? u.phone.replace(/\D/g, "").slice(-10) : "";
+        return uDigits === phoneDigits;
+      });
       if (!user) return res.status(401).json({ error: "Invalid credentials" });
       const valid = await bcrypt.compare(password, user.password);
       if (!valid) return res.status(401).json({ error: "Invalid credentials" });
+      user.lastLoginAt = Date.now();
+      setFileUsers(fileUsers);
+      saveUsers();
       const token = signToken(user);
       sendPushToUser({
         getFileUsers,
@@ -318,7 +382,7 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         }
       }
 
-      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:8080";
+      const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:8080").replace(/\/+$/, "");
       const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;
 
       // Check if SMTP is configured (accept SMTP_PASS or SMTP_PASSWORD)
@@ -581,7 +645,13 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
           city: u.city || null,
           state: u.state || null,
           createdAt: u.createdAt || null,
-        }));
+          lastLoginAt: u.lastLoginAt || null,
+        }))
+        .sort((a, b) => {
+          const aTime = Math.max(a.lastLoginAt || 0, a.createdAt || 0);
+          const bTime = Math.max(b.lastLoginAt || 0, b.createdAt || 0);
+          return bTime - aTime;
+        });
       res.json(customers);
     } catch (e) {
       res.status(500).json({ error: "Failed to load customers" });

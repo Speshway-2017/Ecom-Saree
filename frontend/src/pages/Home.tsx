@@ -9,7 +9,15 @@ import { getProducts } from "@/lib/api";
 import type { Product } from "@/types/product";
 import { Button } from "@/components/ui/button";
 import { useQuery as useQueryRQ } from "@tanstack/react-query";
-import { apiBase } from "@/lib/auth";
+import { apiBase, authFetch, getToken } from "@/lib/auth";
+
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return "Good Morning";
+  if (hour >= 12 && hour < 17) return "Good Afternoon";
+  if (hour >= 17 && hour < 21) return "Good Evening";
+  return "Good Night";
+}
 
 const Home = () => {
   const { data } = useQuery<Product[]>({ queryKey: ["products"], queryFn: getProducts });
@@ -35,8 +43,52 @@ const Home = () => {
       return res.json();
     },
   });
+  const hasToken = Boolean(getToken());
+  const { data: me } = useQueryRQ<{ name?: string | null }>({
+    queryKey: ["home-greeting-user"],
+    queryFn: async () => {
+      const res = await authFetch("/api/auth/me");
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: hasToken,
+  });
+  const greetingText = getTimeGreeting();
+  const trimmedName = (me?.name || "").trim();
+  const firstName = trimmedName.split(/\s+/)[0];
+  const initials = firstName ? firstName.slice(0, 1).toUpperCase() : "S";
+
   return (
     <div className="min-h-screen bg-background">
+      <div className="md:hidden px-4 pt-3 pb-1">
+        <div className="rounded-2xl border border-secondary/40 bg-gradient-to-br from-[#5C1724] to-[#3E0F18] px-4 py-3.5 shadow-md flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="h-[2px] w-4 bg-secondary inline-block" />
+              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-secondary">
+                Savitri Saree Mandir
+              </span>
+            </div>
+            <p className="font-serif text-lg font-bold text-white truncate">
+              {firstName || "Welcome"}
+            </p>
+            <p className="text-xs font-semibold text-secondary mt-0.5">
+              {greetingText}
+            </p>
+            <p className="text-[11px] text-white/75 mt-1 truncate">
+              Handcrafted silk &amp; heirloom weaves curated for you
+            </p>
+          </div>
+          {firstName && (
+            <div className="h-11 w-11 rounded-full bg-white/10 border border-secondary/60 flex items-center justify-center shrink-0">
+              <span className="font-serif text-base font-bold text-secondary">
+                {initials}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
       <HeroCarousel />
 
       {/* Categories Tiles */}

@@ -155,6 +155,31 @@ const Account = () => {
     navigate("/login");
   };
 
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const res = await authFetch("/api/auth/me", { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete account");
+      }
+      clearAuth();
+      clearCart();
+      clearWishlist();
+      toast.success("Account deleted successfully");
+      setDeleteOpen(false);
+      navigate("/login", { replace: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete account");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (role === "admin") {
     return (
       <div className="container px-4 py-16 text-center">
@@ -626,11 +651,19 @@ const Account = () => {
               <div className="pt-2 mt-2 border-t border-border/60">
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => setLogoutOpen(true)}
                   className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <LogOut className="h-4 w-4" />
                   Log Out
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(true)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Account
                 </button>
               </div>
             </nav>
@@ -709,7 +742,7 @@ const Account = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSearchParams({ tab: "wishlist" })}
+              onClick={() => setSearchParams({ tab: "wishlist", from: "profile" })}
               className="rounded-xl bg-white/10 hover:bg-white/15 transition-colors px-3 py-2.5 text-left"
             >
               <p className="text-lg sm:text-xl font-bold leading-none">
@@ -767,6 +800,25 @@ const Account = () => {
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </button>
 
+              <button
+                type="button"
+                onClick={() => setSearchParams({ tab: "wishlist", from: "profile" })}
+                className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <Heart className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">My Wishlist</p>
+                    <p className="text-xs text-muted-foreground">
+                      Your saved sarees
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </button>
+
               <Link
                 to="/track-order"
                 className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
@@ -779,24 +831,6 @@ const Account = () => {
                     <p className="text-sm font-semibold">Track Order</p>
                     <p className="text-xs text-muted-foreground">
                       Live shipment updates
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-
-              <Link
-                to="/products"
-                className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <ShoppingBag className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Browse Sarees</p>
-                    <p className="text-xs text-muted-foreground">
-                      Explore new arrivals & silk collection
                     </p>
                   </div>
                 </div>
@@ -820,15 +854,41 @@ const Account = () => {
                 </div>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </Link>
+
+              <Link
+                to="/pages/terms-conditions"
+                className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Terms &amp; Conditions</p>
+                    <p className="text-xs text-muted-foreground">
+                      Read store terms &amp; policies
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
             </div>
 
             <Button
               variant="outline"
               className="w-full h-11 rounded-xl border-destructive/30 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-              onClick={handleLogout}
+              onClick={() => setLogoutOpen(true)}
             >
               <LogOut className="h-4 w-4 mr-2" />
               Log Out
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full h-11 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Account
             </Button>
           </div>
         )}
@@ -908,7 +968,13 @@ const Account = () => {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setSearchParams({})}
+              onClick={() => {
+                if (searchParams.get("from") === "profile") {
+                  setSearchParams({});
+                } else {
+                  navigate("/");
+                }
+              }}
               className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
             >
               <ArrowLeft className="h-4 w-4 mr-1.5" />
@@ -918,11 +984,93 @@ const Account = () => {
           </div>
         )}
       </div>
+
+      {logoutOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log Out"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="font-serif text-lg font-bold text-foreground">
+                Log Out?
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Are you sure you want to log out of your account?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setLogoutOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full"
+                onClick={() => {
+                  setLogoutOpen(false);
+                  handleLogout();
+                }}
+              >
+                Log Out
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete Account"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="font-serif text-lg font-bold text-foreground">
+                Delete Account?
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                This will permanently delete your account, saved cart, and wishlist. This action cannot be undone.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={deleting}
+                onClick={() => setDeleteOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+              >
+                {deleting ? "Deleting..." : "Delete Account"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
 const WishlistContent = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState<Product[]>([]);
 
   const updateItems = () => {
@@ -968,33 +1116,57 @@ const WishlistContent = () => {
   }
 
   return (
-    <div className="bg-card rounded-2xl border p-4 sm:p-6 shadow-sm">
-      <h2 className="font-serif text-lg sm:text-xl font-bold mb-4">
-        My Wishlist ({items.length})
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+    <div className="space-y-3">
+      <div>
+        <h2 className="font-serif text-xl sm:text-2xl font-bold text-foreground">
+          My Wishlist
+        </h2>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {items.length} {items.length === 1 ? "saree" : "sarees"} saved
+        </p>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {items.map((p) => {
           const priceStr = `₹${Number(p.price).toLocaleString()}`;
+          const outOfStock = p.stock !== undefined && Number(p.stock) <= 0;
+          const discount = Number(p.discount || 0);
           return (
             <div
               key={p.id}
-              className="border rounded-xl p-3 sm:p-4 flex gap-3.5 min-w-0 bg-background/40"
+              className="rounded-2xl border bg-card shadow-sm overflow-hidden flex flex-col min-w-0"
             >
-              <Link
-                to={`/product/${p.id}`}
-                className="w-20 h-24 shrink-0 overflow-hidden rounded-lg"
-              >
-                <img
-                  src={p.images?.[0] ?? "/placeholder.svg"}
-                  alt={p.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              </Link>
-              <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
-                <div>
+              <div className="relative aspect-[4/5] bg-muted/20 overflow-hidden">
+                <Link to={`/product/${p.id}`} className="block w-full h-full">
+                  <img
+                    src={p.images?.[0] ?? "/placeholder.svg"}
+                    alt={p.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </Link>
+                {discount > 0 && (
+                  <span className="absolute top-2 left-2 rounded-full bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 shadow-sm">
+                    {discount}% OFF
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label="Remove from wishlist"
+                  onClick={() => {
+                    if (p.id) {
+                      removeFromWishlist(String(p.id));
+                      updateItems();
+                    }
+                  }}
+                  className="absolute top-2 right-2 h-8 w-8 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-primary hover:scale-105 transition-transform"
+                >
+                  <Heart className="h-4 w-4 fill-primary text-primary" />
+                </button>
+              </div>
+              <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between gap-2.5">
+                <div className="min-w-0">
                   <Link
                     to={`/product/${p.id}`}
-                    className="font-semibold text-sm line-clamp-1 hover:text-primary"
+                    className="block font-semibold text-xs sm:text-sm capitalize truncate hover:text-primary"
                     title={p.name}
                   >
                     {p.name}
@@ -1003,27 +1175,31 @@ const WishlistContent = () => {
                     {priceStr}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   <Button
+                    type="button"
                     size="sm"
-                    className="flex-1 sm:flex-initial rounded-lg h-8 text-xs"
-                    onClick={() => addToCart(p, 1)}
-                  >
-                    Add to Cart
-                  </Button>
-                  <Button
                     variant="outline"
-                    size="icon"
-                    className="h-8 w-8 shrink-0 rounded-lg text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                    aria-label="Remove from wishlist"
+                    disabled={outOfStock}
+                    className="h-8 px-1.5 rounded-lg text-[11px] font-semibold text-primary border-border hover:bg-primary/5"
                     onClick={() => {
-                      if (p.id) {
-                        removeFromWishlist(String(p.id));
-                        updateItems();
-                      }
+                      addToCart(p, 1);
+                      toast.success("Added to cart");
                     }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {outOfStock ? "Sold Out" : "Add to Cart"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={outOfStock}
+                    className="h-8 px-1.5 rounded-lg text-[11px] font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/90"
+                    onClick={() => {
+                      addToCart(p, 1);
+                      navigate("/checkout");
+                    }}
+                  >
+                    Buy Now
                   </Button>
                 </div>
               </div>

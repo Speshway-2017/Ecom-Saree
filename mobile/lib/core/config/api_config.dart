@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,22 +13,93 @@ class ApiConfig {
   ApiConfig._();
 
   static const String _storageKey = 'server_base_url';
-  static const String _productionBaseUrl = 'https://ecomb.speshwayhrms.com';
+  static const String _productionBaseUrl = 'https://saree.speshway.site';
+  static const String _legacyDeadUrl = 'https://ecomb.speshwayhrms.com';
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
-  static const List<String> _fallbackCandidates = [
-    _productionBaseUrl,
+  static const List<String> _localCandidates = [
+    'http://localhost:3001',
+    'http://192.168.1.6:3001',
+    'http://10.0.2.2:3001',
   ];
 
   static String? _savedBaseUrl;
   static String? _sessionBaseUrl;
   static Future<String?>? _discoveryInFlight;
 
-  /// Loads any user-configured server URL from local storage.
+  /// Loads any user-configured server URL from local storage and ensures
+  /// stale/unreachable local URLs fail over automatically on startup.
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_storageKey);
     if (stored != null && stored.trim().isNotEmpty) {
-      _savedBaseUrl = normalizeUrl(stored);
+      final normalized = normalizeUrl(stored);
+      if (normalized == _legacyDeadUrl) {
+        await prefs.remove(_storageKey);
+      } else {
+        _savedBaseUrl = normalized;
+      }
+    }
+
+    // Run startup reachability checks in the background so app launch is instant.
+    final saved = _savedBaseUrl;
+    if (saved != null && isLocalOrPrivateUrl(saved)) {
+      unawaited(() async {
+        final ok = await _isReachable(saved, timeout: const Duration(seconds: 2));
+        if (!ok) {
+          await discoverReachableUrl(excludeUrl: saved);
+        }
+      }());
+      return;
+    }
+
+    if (!kReleaseMode && saved == null && _envBaseUrl.isEmpty) {
+      unawaited(
+        _discoverFirstReachable(
+          _localCandidates,
+          timeout: const Duration(milliseconds: 1200),
+        ),
+      );
+    }
+  }
+
+  /// Returns true if [url] points to localhost, an Android emulator host,
+  /// or a private LAN IPv4 address.
+  static bool isLocalOrPrivateUrl(String url) {
+    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    if (host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2') {
+      return true;
+    }
+    if (host.startsWith('192.168.') || host.startsWith('10.')) {
+      return true;
+    }
+    if (host.startsWith('172.')) {
+      final parts = host.split('.');
+      if (parts.length >= 2) {
+        final second = int.tryParse(parts[1]) ?? -1;
+        if (second >= 16 && second <= 31) return true;
+      }
+    }
+    return false;
+  }
+
+  static Future<bool> _isReachable(
+    String base, {
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$base/api/health'),
+            headers: const {
+              'Accept': 'application/json',
+              'ngrok-skip-browser-warning': 'true',
+            },
+          )
+          .timeout(timeout);
+      return response.statusCode < 500;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -36,11 +108,18 @@ class ApiConfig {
   static String normalizeUrl(String raw) {
     var value = raw.trim();
     if (value.isEmpty) return '';
-    if (!value.startsWith('http://') && !value.startsWith('https://')) {
-      final isLocal = value.startsWith('localhost') ||
-          value.startsWith('127.0.0.1') ||
-          value.startsWith('10.0.2.2') ||
-          value.startsWith('192.168.');
+    final lower = value.toLowerCase();
+    if (lower.contains('://') &&
+        !lower.startsWith('http://') &&
+        !lower.startsWith('https://')) {
+      return '';
+    }
+    if (!lower.startsWith('http://') && !lower.startsWith('https://')) {
+      final isLocal = lower.startsWith('localhost') ||
+          lower.startsWith('127.0.0.1') ||
+          lower.startsWith('10.') ||
+          lower.startsWith('172.') ||
+          lower.startsWith('192.168.');
       value = isLocal ? 'http://$value' : 'https://$value';
     }
     while (value.endsWith('/')) {
@@ -77,7 +156,8 @@ class ApiConfig {
     for (final raw in [
       ?_savedBaseUrl,
       if (_envBaseUrl.isNotEmpty) _envBaseUrl,
-      ..._fallbackCandidates,
+      if (!kReleaseMode) ..._localCandidates,
+      _productionBaseUrl,
     ]) {
       final normalized = normalizeUrl(raw);
       if (normalized.isNotEmpty && seen.add(normalized)) {
@@ -106,6 +186,18 @@ class ApiConfig {
         .toList(growable: false);
     if (candidates.isEmpty) return null;
 
+    return _discoverFirstReachable(
+      candidates,
+      timeout: const Duration(seconds: 5),
+    );
+  }
+
+  static Future<String?> _discoverFirstReachable(
+    List<String> candidates, {
+    required Duration timeout,
+  }) async {
+    if (candidates.isEmpty) return null;
+
     final completer = Completer<String?>();
     var remaining = candidates.length;
 
@@ -118,7 +210,7 @@ class ApiConfig {
               'ngrok-skip-browser-warning': 'true',
             },
           )
-          .timeout(const Duration(seconds: 2))
+          .timeout(timeout)
           .then((response) {
             if (response.statusCode < 500 && !completer.isCompleted) {
               _sessionBaseUrl = candidate;
@@ -161,11 +253,16 @@ class ApiConfig {
   /// Resolves relative image paths (e.g. `/uploads/...` or `/images/...`)
   /// against [baseUrl].
   static String resolveMediaUrl(String path) {
-    if (path.isEmpty) return '';
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return path;
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) return '';
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      return trimmed;
     }
-    final normalized = path.startsWith('/') ? path : '/$path';
+    if (trimmed.contains(':') && !trimmed.startsWith('/')) {
+      return '';
+    }
+    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
     return '$baseUrl$normalized';
   }
 

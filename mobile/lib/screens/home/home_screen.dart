@@ -8,12 +8,15 @@ import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
 import '../../services/catalog_service.dart';
+import '../../services/connectivity_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/store_service.dart';
+import '../../widgets/cached_saree_image.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/server_settings_dialog.dart';
 import '../cart/cart_screen.dart';
 import '../notifications/notifications_screen.dart';
+import '../offline/offline_screens.dart';
 import '../orders/orders_screen.dart';
 import '../product/product_detail_screen.dart';
 import '../products/products_screen.dart';
@@ -47,8 +50,10 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   late Future<HomeFeed> _feedFuture;
+  List<Product> _cachedProducts = const [];
   int _tabIndex = 2; // 0: Products, 1: Wishlist, 2: Home, 3: Orders, 4: Profile
   int _ordersReturnTab = 2;
+  int _wishlistReturnTab = 2;
   String? _selectedProductsCategory;
 
   final PageController _heroController = PageController();
@@ -59,8 +64,37 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _feedFuture = widget.catalogService.fetchHomeFeed();
+    _loadCachedCatalog();
     _storeProvider.init();
+    ConnectivityService.instance.registerSyncHandler(
+      _storeProvider.syncWithServer,
+    );
+    ConnectivityService.instance.addListener(_onConnectivityChanged);
     HomeScreen.pendingTabNotifier.addListener(_onPendingTab);
+  }
+
+  Future<void> _loadCachedCatalog() async {
+    final cached = await widget.catalogService.loadCachedProducts();
+    if (mounted && cached.isNotEmpty) {
+      setState(() => _cachedProducts = cached);
+    }
+  }
+
+  void _onConnectivityChanged() {
+    if (!mounted) return;
+    final conn = ConnectivityService.instance;
+    if (conn.justRestored) {
+      conn.clearRestoredFlag();
+      _refresh();
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ConnectionRestoredScreen(storeProvider: _storeProvider),
+        ),
+      );
+    } else {
+      setState(() {});
+    }
   }
 
   void _onPendingTab() {
@@ -73,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    ConnectivityService.instance.removeListener(_onConnectivityChanged);
     HomeScreen.pendingTabNotifier.removeListener(_onPendingTab);
     _heroController.dispose();
     _categoryScrollController.dispose();
@@ -92,6 +127,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openCart() {
+    if (!ConnectivityService.instance.isOnline) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OfflineCartScreen(storeProvider: _storeProvider),
+        ),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CartScreen(
@@ -162,8 +205,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           ListenableBuilder(
-            listenable: NotificationService.instance,
+            listenable: Listenable.merge([
+              widget.authProvider,
+              NotificationService.instance,
+            ]),
             builder: (context, _) {
+              if (!widget.authProvider.isAuthenticated) {
+                return const SizedBox.shrink();
+              }
               final unread = NotificationService.instance.unreadCount;
               return IconButton(
                 tooltip: 'Notifications',
@@ -193,6 +242,30 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           if (snapshot.hasError && !snapshot.hasData) {
+            if (!ConnectivityService.instance.isOnline) {
+              if (_cachedProducts.isNotEmpty) {
+                return OfflineHomeScreen(
+                  cachedProducts: _cachedProducts,
+                  storeProvider: _storeProvider,
+                  authProvider: widget.authProvider,
+                );
+              }
+              return NoInternetScreen(
+                onRetry: () async {
+                  await ConnectivityService.instance.checkNow();
+                  await _refresh();
+                },
+                onOpenOfflineHome: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OfflineHomeScreen(
+                      cachedProducts: _cachedProducts,
+                      storeProvider: _storeProvider,
+                      authProvider: widget.authProvider,
+                    ),
+                  ),
+                ),
+              );
+            }
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -241,6 +314,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           icon: const Icon(Icons.dns_outlined, size: 18),
                           label: const Text('Change Server'),
                         ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OfflineCenterScreen(
+                                storeProvider: _storeProvider,
+                                authProvider: widget.authProvider,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.cloud_off_outlined, size: 18),
+                          label: const Text('Offline Mode'),
+                        ),
                       ],
                     ),
                   ],
@@ -269,12 +354,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 onRefresh: _refresh,
               );
             case 1:
+              if (!ConnectivityService.instance.isOnline) {
+                return OfflineWishlistScreen(storeProvider: _storeProvider);
+              }
               return WishlistScreen(
                 allProducts: feed.products,
                 storeProvider: _storeProvider,
                 authProvider: widget.authProvider,
                 onExplore: () => setState(() => _tabIndex = 0),
-                onBack: () => setState(() => _tabIndex = 4),
+                onBack: () => setState(() {
+                  _tabIndex = _wishlistReturnTab;
+                  _wishlistReturnTab = 2;
+                }),
               );
             case 3:
               return OrdersScreen(
@@ -293,7 +384,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   _ordersReturnTab = 4;
                   _tabIndex = 3;
                 }),
-                onOpenWishlist: () => setState(() => _tabIndex = 1),
+                onOpenWishlist: () => setState(() {
+                  _wishlistReturnTab = 4;
+                  _tabIndex = 1;
+                }),
               );
             case 2:
             default:
@@ -347,6 +441,134 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  String _timeGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    if (hour >= 17 && hour < 21) return 'Good Evening';
+    return 'Good Night';
+  }
+
+  Widget _buildGreetingBanner() {
+    final greeting = _timeGreeting();
+    final user = widget.authProvider.user;
+    final rawName = user?.name?.trim() ?? '';
+    final firstName =
+        rawName.isNotEmpty ? rawName.split(RegExp(r'\s+')).first : '';
+    final initials = user?.initials ?? 'S';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF5C1724), Color(0xFF3E0F18)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppTheme.secondary.withValues(alpha: 0.45),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF3E0F18).withValues(alpha: 0.18),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 2,
+                        color: AppTheme.secondary,
+                      ),
+                      const SizedBox(width: 7),
+                      const Text(
+                        'SAVITRI SAREE MANDIR',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.6,
+                          color: AppTheme.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    firstName.isNotEmpty ? firstName : 'Welcome',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Georgia',
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    greeting,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.secondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Handcrafted silk & heirloom weaves curated for you',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (firstName.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.secondary.withValues(alpha: 0.65),
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    fontFamily: 'Georgia',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHomeTab(HomeFeed feed) {
     return RefreshIndicator(
       color: AppTheme.primary,
@@ -354,6 +576,50 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 96),
         children: [
+          if (ConnectivityService.instance.hasPendingSync)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        SyncPendingScreen(storeProvider: _storeProvider),
+                  ),
+                ),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.secondary.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppTheme.secondary.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.sync_problem, color: AppTheme.primary, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Sync Pending — Tap to sync offline changes',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textDark,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          _buildGreetingBanner(),
           if (feed.heroSlides.isNotEmpty) _buildHeroCarousel(feed.heroSlides),
           if (feed.categoryTiles.isNotEmpty)
             _buildCategorySection(feed.categoryTiles),
@@ -402,11 +668,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        url,
+                      CachedSareeImage(
+                        url: url,
                         fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
-                        errorBuilder: (_, _, _) => Container(
+                        memCacheWidth: 900,
+                        errorWidget: Container(
                           color: AppTheme.primary.withValues(alpha: 0.15),
                           child: const Icon(
                             Icons.image_outlined,
@@ -557,11 +823,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Icons.category_outlined,
                                     color: AppTheme.primary,
                                   )
-                                : Image.network(
-                                    url,
+                                : CachedSareeImage(
+                                    url: url,
                                     fit: BoxFit.cover,
-                                    alignment: Alignment.topCenter,
-                                    errorBuilder: (_, _, _) => const Icon(
+                                    memCacheWidth: 420,
+                                    errorWidget: const Icon(
                                       Icons.category_outlined,
                                       color: AppTheme.primary,
                                     ),
@@ -742,6 +1008,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() {
+          if (index == 1) _wishlistReturnTab = 2;
           if (index == 3) _ordersReturnTab = 2;
           _tabIndex = index;
         }),

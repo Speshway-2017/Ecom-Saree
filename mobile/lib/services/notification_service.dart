@@ -430,6 +430,16 @@ class NotificationService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> removeNotification(String id) async {
+    final next = _notifications
+        .where((n) => n.id != id)
+        .toList(growable: false);
+    if (next.length == _notifications.length) return;
+    _notifications = next;
+    await _persistNotifications();
+    notifyListeners();
+  }
+
   Future<void> clearAll() async {
     _notifications = [];
     await _persistNotifications();

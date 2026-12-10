@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { login, getRole } from "@/lib/auth";
 import { isSafeRelativePath } from "@/lib/utils";
 import { normalizeEmail, isValidEmailFormat, filterEmailInput, filterPasswordInput } from "@/lib/validation";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 import heroSaree from "@/assets/hero-saree-1.jpg";
 
 const Login = () => {
@@ -23,14 +23,29 @@ const Login = () => {
   const handleLogin = async () => {
     setError(null);
     setEmailError(null);
-    const normalizedEmail = normalizeEmail(email);
-    if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
-      setEmailError("Please enter a valid email (letters, numbers, @ and . only)");
+    const raw = email.trim();
+    const isEmailInput = raw.includes("@");
+    const normalizedEmail = isEmailInput ? normalizeEmail(raw) : "";
+    const digits = raw.replace(/\D/g, "");
+    const normalizedPhone = digits.length > 10 ? digits.slice(-10) : digits;
+
+    if (isEmailInput) {
+      if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
+        setEmailError("Please enter a valid email (letters, numbers, @ and . only)");
+        return;
+      }
+    } else if (!/^[6789]\d{9}$/.test(normalizedPhone)) {
+      setEmailError("Please enter a valid email or 10-digit mobile number");
       return;
     }
+
     setSubmitting(true);
     try {
-      await login({ email: normalizedEmail, password });
+      await login(
+        isEmailInput
+          ? { email: normalizedEmail, password }
+          : { email: normalizedPhone, phone: normalizedPhone, password }
+      );
       const role = getRole();
       const params = new URLSearchParams(location.search);
       const redirect = params.get("redirect");
@@ -119,21 +134,21 @@ const Login = () => {
           >
             <div>
               <Label htmlFor="email" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Email Address
+                Email or Mobile Number
               </Label>
               <div className="relative mt-1.5">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                 <Input
                   id="email"
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => {
                     setEmail(filterEmailInput(e.target.value));
                     if (emailError) setEmailError(null);
                   }}
                   onKeyDown={handleKeyDown}
-                  autoComplete="email"
-                  placeholder="your@email.com"
+                  autoComplete="username"
+                  placeholder="Email or 10-digit mobile number"
                   className={`pl-10 h-11 rounded-xl bg-background ${emailError ? "border-red-500" : ""}`}
                 />
               </div>

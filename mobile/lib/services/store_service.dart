@@ -86,7 +86,9 @@ class StoreService {
       token: token,
       body: {
         ...shippingAddress.toJson(),
+        'payment': paymentMethod,
         'paymentMethod': paymentMethod,
+        'paymentStatus': paymentMethod == 'cod' ? 'pending' : 'paid',
         'total': total,
       },
     );

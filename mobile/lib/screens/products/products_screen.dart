@@ -52,38 +52,49 @@ class _ProductsScreenState extends State<ProductsScreen> {
     super.dispose();
   }
 
-  List<String> get _allCategories {
-    final seen = <String>{};
-    final result = <String>['All'];
-    seen.add('all');
-    for (final c in [
-      ...widget.categories,
-      ...widget.products.map((p) => p.parentCategory ?? ''),
-      ...widget.products.map((p) => p.category),
-    ]) {
-      final trimmed = c.trim();
-      if (trimmed.isNotEmpty && seen.add(trimmed.toLowerCase())) {
-        result.add(trimmed);
+  static const Map<String, List<String>> _mergedCategories = {
+    'Banarasi Sarees': ['banarasi'],
+    'Silk Sarees': ['silk', 'mysore', 'paithani', 'kanchipuram'],
+    'Pattu Sarees': ['pattu', 'dharmavaram', 'kanchi'],
+    'Cotton Sarees': ['cotton'],
+    'Cotton & Linen': ['lenin', 'linen', 'cotton&lenin'],
+    'Designer Sarees': ['designer', 'kundan', 'net'],
+    'Georgette Sarees': ['georgette', 'chiffon'],
+    'Kalamkari Sarees': ['kalamkari'],
+    'Jute Sarees': ['jute'],
+    'Saree Elite': ['elite', 'catalogue', 'banjara', 'pochampally'],
+  };
+
+  List<String> get _allCategories => ['All', ..._mergedCategories.keys];
+
+  bool _matchesSelectedCategory(Product p, String sel) {
+    if (sel == 'all') return true;
+    final cat = p.category.trim().toLowerCase();
+    final sub = (p.subcategory ?? '').trim().toLowerCase();
+    final par = (p.parentCategory ?? '').trim().toLowerCase();
+    final combined = '$cat $sub $par ${p.name.toLowerCase()}';
+
+    for (final entry in _mergedCategories.entries) {
+      if (entry.key.toLowerCase() == sel) {
+        return entry.value.any((kw) => combined.contains(kw));
       }
     }
-    return result;
+
+    return cat == sel ||
+        sub == sel ||
+        par == sel ||
+        cat.contains(sel) ||
+        par.contains(sel);
   }
 
   List<Product> get _filtered {
     final q = _query.trim().toLowerCase();
     final sel = _selectedCategory.trim().toLowerCase();
     final list = widget.products.where((p) {
-      final cat = p.category.trim().toLowerCase();
-      final sub = (p.subcategory ?? '').trim().toLowerCase();
-      final par = (p.parentCategory ?? '').trim().toLowerCase();
-      final matchesCat = sel == 'all' ||
-          cat == sel ||
-          sub == sel ||
-          par == sel ||
-          cat.contains(sel) ||
-          par.contains(sel);
-      if (!matchesCat) return false;
+      if (!_matchesSelectedCategory(p, sel)) return false;
       if (q.isEmpty) return true;
+      final cat = p.category.trim().toLowerCase();
+      final par = (p.parentCategory ?? '').trim().toLowerCase();
       return p.name.toLowerCase().contains(q) ||
           cat.contains(q) ||
           par.contains(q);

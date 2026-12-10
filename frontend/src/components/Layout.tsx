@@ -68,6 +68,9 @@ const Layout = ({ children }: LayoutProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [dismissedNotifs, setDismissedNotifs] = useState<string[]>([]);
+  const [swipeOffsets, setSwipeOffsets] = useState<Record<string, number>>({});
+  const [touchStartX, setTouchStartX] = useState<Record<string, number>>({});
   const [userName, setUserName] = useState<string | null>(null);
   useEffect(() => {
     if (!authed && role !== "admin") {
@@ -411,15 +414,17 @@ const Layout = ({ children }: LayoutProps) => {
                     </Button>
                   </Link>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden relative"
-                  aria-label="Notifications"
-                  onClick={() => setNotificationsOpen(true)}
-                >
-                  <Bell className="h-5 w-5" />
-                </Button>
+                {authed && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="md:hidden relative"
+                    aria-label="Notifications"
+                    onClick={() => setNotificationsOpen(true)}
+                  >
+                    <Bell className="h-5 w-5" />
+                  </Button>
+                )}
               </>
             )}
             {role === "admin" ? null : authed ? (
@@ -649,7 +654,7 @@ const Layout = ({ children }: LayoutProps) => {
       </footer>
       )}
 
-      {notificationsOpen && (
+      {authed && notificationsOpen && (
         <div
           role="dialog"
           aria-label="Notifications"
@@ -668,43 +673,84 @@ const Layout = ({ children }: LayoutProps) => {
             </Button>
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            <button
-              type="button"
-              onClick={() => {
-                setNotificationsOpen(false);
-                navigate("/products");
-              }}
-              className="w-full text-left rounded-2xl border bg-card p-4 shadow-sm flex items-start gap-3 hover:border-primary/40 transition-colors"
-            >
-              <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <ShoppingBag className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">New Saree Arrivals</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Explore the latest handloom &amp; festive sarees.
-                </p>
-              </div>
-            </button>
-            {authed && (
-              <button
-                type="button"
-                onClick={() => {
+            {[
+              {
+                id: "arrivals",
+                show: true,
+                title: "New Saree Arrivals",
+                body: "Explore the latest handloom & festive sarees.",
+                iconBg: "bg-primary/10 text-primary",
+                icon: <ShoppingBag className="h-5 w-5" />,
+                onClick: () => {
+                  setNotificationsOpen(false);
+                  navigate("/products");
+                },
+              },
+              {
+                id: "orders",
+                show: authed,
+                title: "Track Your Orders",
+                body: "View live delivery updates in My Orders.",
+                iconBg: "bg-secondary/15 text-secondary",
+                icon: <Package className="h-5 w-5" />,
+                onClick: () => {
                   setNotificationsOpen(false);
                   navigate("/account?tab=orders");
-                }}
-                className="w-full text-left rounded-2xl border bg-card p-4 shadow-sm flex items-start gap-3 hover:border-primary/40 transition-colors"
-              >
-                <div className="h-10 w-10 rounded-full bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
-                  <Package className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">Track Your Orders</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    View live delivery updates in My Orders.
-                  </p>
-                </div>
-              </button>
+                },
+              },
+            ]
+              .filter((item) => item.show && !dismissedNotifs.includes(item.id))
+              .map((item) => {
+                const offset = swipeOffsets[item.id] ?? 0;
+                return (
+                  <div
+                    key={item.id}
+                    className="relative overflow-hidden rounded-2xl"
+                  >
+                    <div
+                      style={{ transform: `translateX(${offset}px)` }}
+                      onTouchStart={(e) => {
+                        const x = e.touches[0]?.clientX ?? 0;
+                        setTouchStartX((prev) => ({ ...prev, [item.id]: x }));
+                      }}
+                      onTouchMove={(e) => {
+                        const start = touchStartX[item.id];
+                        if (start == null) return;
+                        const dx = Math.min(0, (e.touches[0]?.clientX ?? start) - start);
+                        setSwipeOffsets((prev) => ({ ...prev, [item.id]: dx }));
+                      }}
+                      onTouchEnd={() => {
+                        if ((swipeOffsets[item.id] ?? 0) < -80) {
+                          setDismissedNotifs((prev) => [...prev, item.id]);
+                        }
+                        setSwipeOffsets((prev) => ({ ...prev, [item.id]: 0 }));
+                      }}
+                      className="transition-transform duration-150"
+                    >
+                      <button
+                        type="button"
+                        onClick={item.onClick}
+                        className="w-full text-left rounded-2xl border bg-card p-4 shadow-sm flex items-start gap-3 hover:border-primary/40 transition-colors"
+                      >
+                        <div className={`h-10 w-10 rounded-full ${item.iconBg} flex items-center justify-center shrink-0`}>
+                          {item.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{item.body}</p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            {[
+              { id: "arrivals", show: true },
+              { id: "orders", show: authed },
+            ].every((item) => !item.show || dismissedNotifs.includes(item.id)) && (
+              <div className="text-center py-12 text-sm text-muted-foreground">
+                No notifications
+              </div>
             )}
           </div>
         </div>
@@ -794,7 +840,7 @@ const Layout = ({ children }: LayoutProps) => {
               }`}
             >
               <User className="h-5 w-5" />
-              <span>{authed ? "Profile" : "Login"}</span>
+              <span>Profile</span>
             </Link>
           </div>
         </nav>

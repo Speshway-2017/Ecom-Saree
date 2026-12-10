@@ -27,7 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 600),
     );
     _fadeIn = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _controller.forward();
@@ -35,13 +35,21 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _navigateNext() async {
-    await Future.wait<dynamic>([
+    final results = await Future.wait<dynamic>([
       widget.authProvider.bootstrap(),
       Future<void>.delayed(widget.delay),
     ]);
     if (!mounted) return;
 
-    Navigator.of(context).pushReplacementNamed('/onboarding');
+    final destination = results[0] as BootstrapDestination;
+    switch (destination) {
+      case BootstrapDestination.home:
+        Navigator.of(context).pushReplacementNamed('/home');
+      case BootstrapDestination.login:
+        Navigator.of(context).pushReplacementNamed('/login');
+      case BootstrapDestination.onboarding:
+        Navigator.of(context).pushReplacementNamed('/onboarding');
+    }
   }
 
   @override
@@ -62,23 +70,23 @@ class _SplashScreenState extends State<SplashScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 112,
-                  height: 112,
+                  width: 118,
+                  height: 118,
                   decoration: BoxDecoration(
                     color: AppTheme.background,
                     borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: AppTheme.secondary, width: 3),
+                    border: Border.all(color: AppTheme.secondary, width: 2.5),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(23),
+                    borderRadius: BorderRadius.circular(23.5),
                     child: Transform.scale(
                       scale: 1.08,
                       child: Image.asset(
@@ -88,32 +96,36 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 const Text(
-                  'Savitri Saree Mandir',
+                  'Savitri Sarees',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
+                    fontFamily: 'Georgia',
+                    fontSize: 30,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.8,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 const Text(
-                  'Timeless Silk & Handloom Elegance',
+                  'SAVITRI SAREE MANDIR',
                   style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.secondary,
-                    fontSize: 14,
-                    letterSpacing: 0.4,
+                    letterSpacing: 3,
                   ),
                 ),
                 const SizedBox(height: 36),
                 const SizedBox(
-                  width: 26,
-                  height: 26,
+                  width: 24,
+                  height: 24,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: AppTheme.secondary,
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppTheme.secondary,
+                    ),
                   ),
                 ),
               ],
@@ -124,4 +136,3 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 }
-

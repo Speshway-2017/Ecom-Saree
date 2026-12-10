@@ -356,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                               const SizedBox(height: 16),
                                             ],
                                             const Text(
-                                              'EMAIL ADDRESS',
+                                              'EMAIL OR MOBILE NUMBER',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
@@ -367,16 +367,42 @@ class _LoginScreenState extends State<LoginScreen> {
                                             const SizedBox(height: 6),
                                             TextFormField(
                                               controller: _emailController,
-                                              keyboardType:
-                                                  TextInputType.emailAddress,
+                                              keyboardType: TextInputType.text,
                                               textInputAction:
                                                   TextInputAction.next,
-                                              validator:
-                                                  Validators.validateEmail,
+                                              validator: (value) {
+                                                final raw =
+                                                    (value ?? '').trim();
+                                                if (raw.isEmpty) {
+                                                  return 'Enter your email or mobile number';
+                                                }
+                                                if (raw.contains('@')) {
+                                                  return Validators
+                                                      .validateEmail(raw);
+                                                }
+                                                final digits = raw.replaceAll(
+                                                  RegExp(r'\D'),
+                                                  '',
+                                                );
+                                                final normalizedPhone =
+                                                    digits.length > 10
+                                                        ? digits.substring(
+                                                            digits.length - 10,
+                                                          )
+                                                        : digits;
+                                                if (!RegExp(r'^[6789]\d{9}$')
+                                                    .hasMatch(
+                                                  normalizedPhone,
+                                                )) {
+                                                  return 'Enter a valid email or 10-digit mobile number';
+                                                }
+                                                return null;
+                                              },
                                               decoration: InputDecoration(
-                                                hintText: 'you@example.com',
+                                                hintText:
+                                                    'Email or 10-digit mobile number',
                                                 prefixIcon: const Icon(
-                                                  Icons.email_outlined,
+                                                  Icons.person_outline,
                                                   color: AppTheme.primary,
                                                   size: 20,
                                                 ),

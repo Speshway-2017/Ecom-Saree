@@ -1,5 +1,207 @@
 [
   {
+    "id": "1796891751599_4ebcyy",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796891751599
+  },
+  {
+    "id": "1796884442137_7c3n9k",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796884442137
+  },
+  {
+    "id": "1796884394393_sr2qbk",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796884394393
+  },
+  {
+    "id": "1796883978082_rbgwme",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796883978082
+  },
+  {
+    "id": "1796883858852_n1kqqj",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796883858852
+  },
+  {
+    "id": "1796882364230_ke5agv",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796882364230
+  },
+  {
+    "id": "1796881699572_3vxlze",
+    "targetType": "user",
+    "email": "admin@saree.com",
+    "title": "Login Successful",
+    "body": "Welcome back, admin admin! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796881699572
+  },
+  {
+    "id": "1796880600967_ryvz80",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #00c72ec0-c16e-4327-a293-8e78ef46909f placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "00c72ec0-c16e-4327-a293-8e78ef46909f",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796880600967
+  },
+  {
+    "id": "1796880600963_j3da2h",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #00c72ec0-c16e-4327-a293-8e78ef46909f is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "00c72ec0-c16e-4327-a293-8e78ef46909f"
+    },
+    "createdAt": 1796880600963
+  },
+  {
+    "id": "1796880591530_drwicg",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #bf3b1cd2-b38c-46b6-a23e-1c764e4cd25a placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "bf3b1cd2-b38c-46b6-a23e-1c764e4cd25a",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796880591530
+  },
+  {
+    "id": "1796880591528_hb4ke2",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #bf3b1cd2-b38c-46b6-a23e-1c764e4cd25a is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "bf3b1cd2-b38c-46b6-a23e-1c764e4cd25a"
+    },
+    "createdAt": 1796880591528
+  },
+  {
+    "id": "1796879632421_91e4rh",
+    "targetType": "admin",
+    "email": null,
+    "title": "New Order Received",
+    "body": "Order #c9531cc5-ac7d-469e-abcf-1ae87ea34711 placed by tatukulaedukondalu@gmail.com.",
+    "type": "admin_order",
+    "data": {
+      "type": "admin_order",
+      "orderId": "c9531cc5-ac7d-469e-abcf-1ae87ea34711",
+      "user": "tatukulaedukondalu@gmail.com"
+    },
+    "createdAt": 1796879632421
+  },
+  {
+    "id": "1796879632419_ipnv6t",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Order Placed Successfully",
+    "body": "Your order #c9531cc5-ac7d-469e-abcf-1ae87ea34711 is confirmed and being prepared.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "c9531cc5-ac7d-469e-abcf-1ae87ea34711"
+    },
+    "createdAt": 1796879632419
+  },
+  {
+    "id": "1796879599224_eezuhh",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Payment Received",
+    "body": "Online payment confirmed for order #1f2257ca-1afb-43d5-a9c2-8044b62f1d7e.",
+    "type": "order",
+    "data": {
+      "type": "order",
+      "orderId": "1f2257ca-1afb-43d5-a9c2-8044b62f1d7e"
+    },
+    "createdAt": 1796879599224
+  },
+  {
+    "id": "1796878632069_i35o7v",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796878632069
+  },
+  {
+    "id": "1796877593330_5icofx",
+    "targetType": "user",
+    "email": "tatukulaedukondalu@gmail.com",
+    "title": "Login Successful",
+    "body": "Welcome back, EDUKONDALU! Explore our latest handloom sarees.",
+    "type": "auth",
+    "data": {
+      "type": "auth"
+    },
+    "createdAt": 1796877593330
+  },
+  {
     "id": "1796814631087_51qk57",
     "targetType": "admin",
     "email": null,
