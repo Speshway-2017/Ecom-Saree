@@ -502,7 +502,7 @@ const Layout = ({ children }: LayoutProps) => {
             </div>
           </aside>
         )}
-        <main className="flex-1 overflow-x-hidden min-w-0 w-full">{children}</main>
+        <main className="flex-1 overflow-x-clip min-w-0 w-full">{children}</main>
       </div>
 
       {location.pathname !== "/login" && location.pathname !== "/register" && !location.pathname.startsWith("/admin") && !(location.pathname.startsWith("/order/") && role === "admin") && (

@@ -145,7 +145,7 @@ const Admin = () => {
   }>>({
     queryKey: ["admin-overview-orders"],
     queryFn: async () => {
-      const res = await authFetch("/api/admin/orders");
+      const res = await authFetch("/api/admin/orders", { cache: "no-store" });
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -166,7 +166,7 @@ const Admin = () => {
   }>>({
     queryKey: ["admin-customers"],
     queryFn: async () => {
-      const res = await authFetch("/api/auth/admin/customers");
+      const res = await authFetch("/api/auth/admin/customers", { cache: "no-store" });
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -189,6 +189,8 @@ const Admin = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       toast.success("Inventory stock updated");
     },
     onError: () => {
@@ -209,6 +211,8 @@ const Admin = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       qc.refetchQueries({ queryKey: ["admin-products"] });
       qc.refetchQueries({ queryKey: ["products"] });
       toast("Product created successfully");
@@ -291,23 +295,30 @@ const Admin = () => {
   const { data: categoriesData = [] } = useQuery<string[]>({
     queryKey: ["categories"],
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/categories`);
-      return res.json();
+      const res = await fetch(`${apiBase}/api/categories`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d) ? d : [];
     },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
   const { data: subsByCat = {} as Record<string, string[]> } = useQuery<Record<string, string[]>>({
-    queryKey: ["subcategories-preview"],
+    queryKey: ["subcategories-preview", categoriesData],
     queryFn: async () => {
       const cats = categoriesData || [];
       if (!cats.length) return {} as Record<string, string[]>;
       const entries = await Promise.all(cats.map(async (c) => {
-        const res = await fetch(`${apiBase}/api/subcategories?category=${encodeURIComponent(c)}`);
-        const arr = await res.json();
-        return [c, arr] as const;
+        const res = await fetch(`${apiBase}/api/subcategories?category=${encodeURIComponent(c)}`, { cache: "no-store" });
+        const arr = res.ok ? await res.json() : [];
+        return [c, Array.isArray(arr) ? arr : []] as const;
       }));
       return Object.fromEntries(entries);
     },
     enabled: (categoriesData || []).length > 0,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
   const topCategories = (() => {
@@ -338,6 +349,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview"] });
       qc.refetchQueries({ queryKey: ["subcategories-preview"] });
@@ -354,6 +367,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview"] });
       qc.refetchQueries({ queryKey: ["subcategories-preview"] });
@@ -372,6 +387,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview", categoriesData] });
       qc.refetchQueries({ queryKey: ["subcategories-preview", categoriesData] });
@@ -521,7 +538,12 @@ const Admin = () => {
   const inStockCount = products.filter((p) => Number(p.stock || 0) > 0).length;
   const lowStockProducts = products.filter((p) => Number(p.stock || 0) <= 5);
   const lowStockCount = lowStockProducts.length;
-  const totalRevenue = adminOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  const totalRevenue = adminOrders.reduce((sum, o) => {
+    const itemsTotal = Array.isArray(o.items)
+      ? o.items.reduce((s, it) => s + Number(it.price || 0) * Number(it.quantity || 1), 0)
+      : 0;
+    return sum + (Number(o.total || 0) > 0 ? Number(o.total) : itemsTotal);
+  }, 0);
   const recentOrders = [...adminOrders]
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
     .slice(0, 5);
@@ -543,7 +565,10 @@ const Admin = () => {
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Orders</p>
               <p className="font-serif text-2xl md:text-3xl font-bold text-foreground mt-1.5">{adminOrders.length}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {adminOrders.filter((o) => (o.status || "ordered") === "ordered").length} awaiting dispatch
+                {adminOrders.filter((o) => {
+                  const s = (o.status || "placed").toLowerCase();
+                  return s === "placed" || s === "ordered";
+                }).length} awaiting dispatch
               </p>
             </div>
             <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">

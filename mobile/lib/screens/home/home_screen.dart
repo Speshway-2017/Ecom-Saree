@@ -41,7 +41,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final StoreProvider _storeProvider =
       widget.storeProvider ??
       StoreProvider(
@@ -63,6 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _feedFuture = widget.catalogService.fetchHomeFeed();
     _loadCachedCatalog();
     _storeProvider.init();
@@ -106,7 +107,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refresh();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ConnectivityService.instance.removeListener(_onConnectivityChanged);
     HomeScreen.pendingTabNotifier.removeListener(_onPendingTab);
     _heroController.dispose();
@@ -797,23 +806,27 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 215,
-            child: ListView.separated(
-              controller: _categoryScrollController,
-              scrollDirection: Axis.horizontal,
-              itemCount: tiles.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, idx) {
-                final tile = tiles[idx];
-                final url = ApiConfig.resolveMediaUrl(tile.image);
-                return GestureDetector(
-                  onTap: () => _openCategory(tile.category),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: SizedBox(
-                      width: 152,
-                      child: Stack(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = (constraints.maxWidth - 12) / 2;
+              final cardHeight = (cardWidth * 1.35).clamp(200.0, 250.0);
+              return SizedBox(
+                height: cardHeight,
+                child: ListView.separated(
+                  controller: _categoryScrollController,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: tiles.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (_, idx) {
+                    final tile = tiles[idx];
+                    final url = ApiConfig.resolveMediaUrl(tile.image);
+                    return GestureDetector(
+                      onTap: () => _openCategory(tile.category),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: SizedBox(
+                          width: cardWidth,
+                          child: Stack(
                         fit: StackFit.expand,
                         children: [
                           Container(
@@ -897,6 +910,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+          );
+            },
           ),
         ],
       ),

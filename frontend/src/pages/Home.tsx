@@ -20,27 +20,56 @@ function getTimeGreeting() {
 }
 
 const Home = () => {
-  const { data } = useQuery<Product[]>({ queryKey: ["products"], queryFn: getProducts });
+  const { data } = useQuery<Product[]>({
+    queryKey: ["products"],
+    queryFn: getProducts,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
+  });
   const bestsellersScrollRef = useRef<HTMLDivElement>(null);
   const { data: banners = [] } = useQueryRQ<string[]>({
     queryKey: ["banners"],
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/banners`);
-      return res.json();
+      try {
+        const res = await fetch(`${apiBase}/api/banners`);
+        if (!res.ok) return [];
+        const d = await res.json();
+        return Array.isArray(d) ? d : [];
+      } catch {
+        return [];
+      }
     },
   });
   const { data: bestsellers = [] } = useQueryRQ<Product[]>({
     queryKey: ["bestsellers"],
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/bestsellers`, { headers: {} });
-      return res.json();
+      try {
+        const res = await fetch(`${apiBase}/api/bestsellers`, { headers: {} });
+        if (!res.ok) return [];
+        const d = await res.json();
+        return Array.isArray(d) ? d : [];
+      } catch {
+        return [];
+      }
     },
   });
   const { data: featured = [] } = useQueryRQ<Product[]>({
     queryKey: ["featured"],
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/featured`, { headers: {} });
-      return res.json();
+      try {
+        const res = await fetch(`${apiBase}/api/featured`, { headers: {} });
+        if (!res.ok) return [];
+        const d = await res.json();
+        return Array.isArray(d) ? d : [];
+      } catch {
+        return [];
+      }
     },
   });
   const hasToken = Boolean(getToken());
@@ -205,9 +234,17 @@ function CategoryTilesSection() {
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const { data: tiles = [] } = useQueryRQ<{ category: string; image: string; position?: number }[]>({
     queryKey: ["category-tiles"],
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/category-tiles`);
-      return res.json();
+      try {
+        const res = await fetch(`${apiBase}/api/category-tiles`);
+        if (!res.ok) return [];
+        const d = await res.json();
+        return Array.isArray(d) ? d : [];
+      } catch {
+        return [];
+      }
     },
   });
   if (!tiles.length) return null;

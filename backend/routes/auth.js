@@ -79,7 +79,8 @@ export default function register({ app, getDb, signToken, getFileUsers, setFileU
         if (exists) return res.status(400).json({ error: "User already exists" });
         const hash = await bcrypt.hash(password, 10);
         const role = Boolean(adminInviteCode) && inviteCode === adminInviteCode ? "admin" : "user";
-        const user = { email: normalizedEmail, password: hash, role, name: safeName, ...(safePhone ? { phone: safePhone } : {}), createdAt: Date.now() };
+        const now = Date.now();
+        const user = { email: normalizedEmail, password: hash, role, name: safeName, ...(safePhone ? { phone: safePhone } : {}), createdAt: now, lastLoginAt: now };
         await db.collection("users").insertOne(user);
         const token = signToken(user);
         sendPushToAdmins({

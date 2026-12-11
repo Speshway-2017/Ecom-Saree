@@ -134,14 +134,21 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {
         // Keep login user payload if /me is temporarily unavailable.
       }
-      await _loadAvatarForUser();
+      try {
+        await _loadAvatarForUser();
+      } catch (_) {}
       notifyListeners();
-      NotificationService.instance.syncWithBackend(
-        authService.apiClient,
-        result.token,
+      unawaited(
+        NotificationService.instance
+            .syncWithBackend(authService.apiClient, result.token)
+            .catchError((_) {}),
       );
-      await NotificationService.instance.notifyLoginSuccess(_user?.name);
-      await AnalyticsService.instance.logLogin();
+      unawaited(
+        NotificationService.instance
+            .notifyLoginSuccess(_user?.name)
+            .catchError((_) {}),
+      );
+      unawaited(AnalyticsService.instance.logLogin().catchError((_) {}));
     } finally {
       _setLoading(false);
     }
@@ -165,14 +172,21 @@ class AuthProvider extends ChangeNotifier {
       await tokenStorage.setOnboardingDone();
       _token = result.token;
       _user = result.user;
-      await _loadAvatarForUser();
+      try {
+        await _loadAvatarForUser();
+      } catch (_) {}
       notifyListeners();
-      NotificationService.instance.syncWithBackend(
-        authService.apiClient,
-        result.token,
+      unawaited(
+        NotificationService.instance
+            .syncWithBackend(authService.apiClient, result.token)
+            .catchError((_) {}),
       );
-      await NotificationService.instance.notifyRegisterSuccess(_user?.name);
-      await AnalyticsService.instance.logSignUp();
+      unawaited(
+        NotificationService.instance
+            .notifyRegisterSuccess(_user?.name)
+            .catchError((_) {}),
+      );
+      unawaited(AnalyticsService.instance.logSignUp().catchError((_) {}));
     } finally {
       _setLoading(false);
     }

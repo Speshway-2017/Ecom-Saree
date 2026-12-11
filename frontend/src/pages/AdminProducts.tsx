@@ -216,9 +216,14 @@ const AdminProducts = () => {
   const { data: categoriesData = [] } = useQuery<string[]>({
     queryKey: ["categories"],
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/categories`);
-      return res.json();
+      const res = await fetch(`${apiBase}/api/categories`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d) ? d : [];
     },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 
   const { data: manageSubcats = [] } = useQuery<string[]>({
@@ -313,6 +318,8 @@ const AdminProducts = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       qc.refetchQueries({ queryKey: ["admin-products"] });
       qc.refetchQueries({ queryKey: ["products"] });
     },
@@ -327,6 +334,8 @@ const AdminProducts = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       qc.refetchQueries({ queryKey: ["admin-products"] });
       qc.refetchQueries({ queryKey: ["products"] });
     },

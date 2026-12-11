@@ -201,7 +201,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
         const shippingData = getLastCheckout()?.[req.user.email] || req.body?.shipping || null;
         const resolvedPaymentMethod = req.body?.paymentMethod || shippingData?.paymentMethod || shippingData?.payment || "cod";
         const resolvedPaymentStatus = req.body?.paymentStatus || (resolvedPaymentMethod !== "cod" ? "paid" : "pending");
-        const order = { id: crypto.randomUUID(), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
+        const itemsSubtotal = enriched.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0);
+        const orderTotal = Number(req.body?.total) > 0 ? Number(req.body.total) : itemsSubtotal;
+        const order = { id: crypto.randomUUID(), trackingId: orderTrackingId, user: req.user.email, items: enriched, total: orderTotal, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
         await db.collection("orders").insertOne(order);
         await db.collection("cart").deleteMany({ user: req.user.email });
         // Decrement product stock in real time
@@ -249,7 +251,9 @@ export default function register({ app, getDb, authMiddleware, adminOnly, getOrd
       const shippingData = getLastCheckout()?.[req.user.email] || req.body?.shipping || null;
       const resolvedPaymentMethod = req.body?.paymentMethod || shippingData?.paymentMethod || shippingData?.payment || "cod";
       const resolvedPaymentStatus = req.body?.paymentStatus || (resolvedPaymentMethod !== "cod" ? "paid" : "pending");
-      const order = { id: String(Date.now()), trackingId: orderTrackingId, user: req.user.email, items: enriched, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
+      const itemsSubtotal = enriched.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0);
+      const orderTotal = Number(req.body?.total) > 0 ? Number(req.body.total) : itemsSubtotal;
+      const order = { id: String(Date.now()), trackingId: orderTrackingId, user: req.user.email, items: enriched, total: orderTotal, status: "placed", paymentMethod: resolvedPaymentMethod, paymentStatus: resolvedPaymentStatus, createdAt: Date.now(), shipping: shippingData };
       const orders = getOrders();
       const list = Array.isArray(orders[req.user.email]) ? orders[req.user.email] : [];
       orders[req.user.email] = [order, ...list];

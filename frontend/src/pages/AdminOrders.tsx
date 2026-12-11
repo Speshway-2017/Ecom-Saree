@@ -75,42 +75,24 @@ const AdminOrders = () => {
   const currentRole = getRole();
   const hasToken = getToken();
   const isAdmin = currentRole === "admin" || isAuthorized;
-  
-  // Show loading while checking (only if we don't have admin role)
-  if (isChecking && !isAdmin) {
-    return (
-      <div className="container px-4 py-16 text-center">
-        <p>Verifying admin access...</p>
-      </div>
-    );
-  }
 
-  if (!hasToken) {
-    return (
-      <div className="container px-4 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold">Not Authenticated</h1>
-        <p>Please log in to access orders.</p>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="container px-4 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold">Access Denied</h1>
-        <p>You need admin privileges to access this page.</p>
-      </div>
-    );
-  }
-  const { data: orders = [], error, isLoading } = useQuery<Order[]>({
+  const { data: orders = [], error, isLoading, refetch } = useQuery<Order[]>({
     queryKey: ["admin-orders"],
+    enabled: Boolean(hasToken && isAdmin),
+    retry: 2,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const res = await authFetch("/api/admin/orders");
+      const res = await authFetch("/api/admin/orders", { cache: "no-store" });
       if (!res.ok) {
-        const msg = res.status === 401 ? "Unauthorized" : "Failed to load";  
-        throw new Error(msg);
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("Unauthorized");
+        }
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Failed to load (${res.status})`);
       }
-      return res.json();
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
     },
   });
   const [search, setSearch] = useState("");
@@ -167,6 +149,33 @@ const AdminOrders = () => {
     return pages;
   }, [currentPage, totalPages]);
 
+  // Show loading while checking (only if we don't have admin role)
+  if (isChecking && !isAdmin) {
+    return (
+      <div className="container px-4 py-16 text-center">
+        <p>Verifying admin access...</p>
+      </div>
+    );
+  }
+
+  if (!hasToken) {
+    return (
+      <div className="container px-4 py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold">Not Authenticated</h1>
+        <p>Please log in to access orders.</p>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="container px-4 py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold">Access Denied</h1>
+        <p>You need admin privileges to access this page.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-full px-4 md:px-6 py-6 md:py-8 overflow-x-hidden">
       <div className="flex flex-col gap-4 mb-6">
@@ -185,15 +194,21 @@ const AdminOrders = () => {
         <div className="text-center py-12"><p>Loading orders…</p></div>
       ) : error ? (
         <div className="text-center py-16">
-          <h2 className="font-serif text-2xl font-bold mb-2">Access Restricted</h2>
-          <p className="mb-4">{String(error.message || "Failed to load orders")}</p>
-          {role !== "admin" ? (
-            <div className="flex items-center justify-center gap-3">
+          <h2 className="font-serif text-2xl font-bold mb-2">
+            {error.message === "Unauthorized" ? "Access Restricted" : "Unable to Load Orders"}
+          </h2>
+          <p className="mb-4 text-muted-foreground">{String(error.message || "Failed to load orders")}</p>
+          <div className="flex items-center justify-center gap-3">
+            {error.message === "Unauthorized" || role !== "admin" ? (
               <Button asChild>
                 <a href="/login?redirect=/admin/orders">Login as Admin</a>
               </Button>
-            </div>
-          ) : null}
+            ) : (
+              <Button type="button" onClick={() => refetch()}>
+                Retry
+              </Button>
+            )}
+          </div>
         </div>
       ) : !filtered.length ? (
         <div className="text-center py-12">

@@ -30,6 +30,8 @@ import ProductDetail from "./pages/ProductDetail";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import Account from "./pages/Account";
+import SettingsPage from "./pages/Settings";
+import CustomerSupport from "./pages/CustomerSupport";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -48,7 +50,6 @@ import PageView from "./pages/PageView";
 import OrderTracking from "./pages/OrderTracking";
 import TrackOrder from "./pages/TrackOrder";
 import NotFound from "./pages/NotFound";
-import Orders from "./pages/Orders";
 import AccountDeletion from "./pages/AccountDeletion";
 
 const queryClient = new QueryClient();
@@ -77,8 +78,10 @@ const App = () => (
             <Route path="/cart" element={<UserOnly><Cart /></UserOnly>} />
             <Route path="/checkout" element={<UserOnly><Checkout /></UserOnly>} />
             <Route path="/account" element={<UserOnly><Account /></UserOnly>} />
+            <Route path="/settings" element={<UserOnly><SettingsPage /></UserOnly>} />
+            <Route path="/customer-support" element={<CustomerSupport />} />
             <Route path="/wishlist" element={<UserOnly><Navigate to="/account?tab=wishlist" replace /></UserOnly>} />
-            <Route path="/orders" element={<UserOnly><Orders /></UserOnly>} />
+            <Route path="/orders" element={<UserOnly><Navigate to="/account?tab=orders" replace /></UserOnly>} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />

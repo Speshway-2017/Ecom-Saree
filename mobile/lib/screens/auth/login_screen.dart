@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/server_settings_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthProvider authProvider;
@@ -176,41 +177,65 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.white24),
-                                ),
-                                child: TextButton.icon(
-                                  onPressed: () => Navigator.of(
-                                    context,
-                                  ).pushReplacementNamed('/home'),
-                                  icon: const Text(
-                                    'Guest',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
-                                    ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: Colors.white24),
                                   ),
-                                  label: const Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                  ),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 7,
+                                  child: IconButton(
+                                    tooltip: 'Server Settings',
+                                    onPressed: () =>
+                                        showServerSettingsDialog(context),
+                                    icon: const Icon(
+                                      Icons.dns_outlined,
+                                      size: 18,
+                                      color: Colors.white,
                                     ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 34,
+                                      minHeight: 34,
+                                    ),
+                                    padding: const EdgeInsets.all(6),
                                   ),
                                 ),
-                              ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: TextButton.icon(
+                                    onPressed: () => Navigator.of(
+                                      context,
+                                    ).pushReplacementNamed('/home'),
+                                    icon: const Text(
+                                      'Guest',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    label: const Icon(
+                                      Icons.chevron_right,
+                                      size: 18,
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 7,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             Expanded(
                               child: Center(

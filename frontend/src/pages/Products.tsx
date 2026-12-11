@@ -175,7 +175,12 @@ function FiltersPanel({
 }
 
 const Products = () => {
-  const { data } = useQuery<Product[]>({ queryKey: ["products"], queryFn: getProducts });
+  const { data } = useQuery<Product[]>({
+    queryKey: ["products"],
+    queryFn: getProducts,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
+  });
   const maxPrice = useMemo(() => {
     const list = Array.isArray(data) ? data : [];
     const prices = list.map((p) => Number(p?.price) ?? 0).filter((n) => n > 0);
@@ -208,23 +213,29 @@ const Products = () => {
     queryKey: ["categories"],
     queryFn: async () => {
       const res = await fetch(`${apiBase}/api/categories`);
-      return res.json();
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d) ? d : [];
     },
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
   });
   
   const { data: subsByCat = {} as Record<string, string[]> } = useQuery<Record<string, string[]>>({
-    queryKey: ["subcategories-all"],
+    queryKey: ["subcategories-all", categoriesData],
     queryFn: async () => {
       const cats = categoriesData || [];
       if (!cats.length) return {} as Record<string, string[]>;
       const entries = await Promise.all(cats.map(async (c) => {
         const res = await fetch(`${apiBase}/api/subcategories?category=${encodeURIComponent(c)}`);
-        const arr = await res.json();
-        return [c, arr] as const;
+        const arr = res.ok ? await res.json() : [];
+        return [c, Array.isArray(arr) ? arr : []] as const;
       }));
       return Object.fromEntries(entries);
     },
     enabled: (categoriesData || []).length > 0,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
   });
   
   const location = useLocation();

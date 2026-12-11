@@ -84,7 +84,10 @@ class _SavitriSareeAppState extends State<SavitriSareeApp> {
               authProvider: _authProvider,
               storeProvider: _storeProvider,
             ),
-        '/register': (_) => RegisterScreen(authProvider: _authProvider),
+        '/register': (_) => RegisterScreen(
+              authProvider: _authProvider,
+              storeProvider: _storeProvider,
+            ),
         '/forgot-password': (_) =>
             ForgotPasswordScreen(authProvider: _authProvider),
         '/home': (_) => HomeScreen(

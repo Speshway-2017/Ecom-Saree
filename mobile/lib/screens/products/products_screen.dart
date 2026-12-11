@@ -65,7 +65,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
     'Saree Elite': ['elite', 'catalogue', 'banjara', 'pochampally'],
   };
 
-  List<String> get _allCategories => ['All', ..._mergedCategories.keys];
+  List<String> get _allCategories {
+    final result = <String>['All', ..._mergedCategories.keys];
+    final seen = result.map((e) => e.toLowerCase()).toSet();
+    final mergedKeywords = _mergedCategories.values.expand((v) => v).toSet();
+    for (final raw in widget.categories) {
+      final cat = raw.trim();
+      if (cat.isEmpty) continue;
+      final lower = cat.toLowerCase();
+      if (seen.contains(lower)) continue;
+      final coveredByMerged =
+          mergedKeywords.any((kw) => lower.contains(kw) || kw.contains(lower));
+      if (!coveredByMerged && seen.add(lower)) {
+        result.add(cat);
+      }
+    }
+    return result;
+  }
 
   bool _matchesSelectedCategory(Product p, String sel) {
     if (sel == 'all') return true;

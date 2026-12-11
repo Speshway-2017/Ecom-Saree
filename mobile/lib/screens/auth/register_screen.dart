@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,11 +7,17 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/store_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   final AuthProvider authProvider;
+  final StoreProvider? storeProvider;
 
-  const RegisterScreen({super.key, required this.authProvider});
+  const RegisterScreen({
+    super.key,
+    required this.authProvider,
+    this.storeProvider,
+  });
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -38,6 +46,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         phone: _phoneController.text,
         password: _passwordController.text,
       );
+      if (widget.storeProvider != null) {
+        unawaited(widget.storeProvider!.syncWithServer().catchError((_) {}));
+      }
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } on ApiException catch (e) {

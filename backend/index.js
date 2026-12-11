@@ -34,6 +34,7 @@ import registerPayments from "./routes/payments.js";
 import registerBlogs from "./routes/blogs.js";
 import registerGallery from "./routes/gallery.js";
 import registerNotifications from "./routes/notifications.js";
+import registerSupport from "./routes/support.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -165,21 +166,27 @@ function sanitizeMongoInput(req, res, next) {
 app.use(sanitizeMongoInput);
 
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
+  windowMs: 60 * 1000,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: "Too many requests, please try again shortly." },
 });
 const sensitiveActionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 60,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === "GET",
   message: { error: "Too many requests, please try again shortly." },
 });
 app.use("/api", apiLimiter);
 app.use("/api/payments", sensitiveActionLimiter);
 app.use("/api/orders", sensitiveActionLimiter);
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
 
 app.use(
   "/uploads",
@@ -974,6 +981,14 @@ initDb().finally(() => {
       getBanners: () => banners,
       getCarousel: () => carousel,
       getCategoryTiles: () => categoryTiles,
+    });
+    registerSupport({
+      app,
+      getDb: () => db,
+      authMiddleware,
+      adminOnly,
+      jwtSecret: RESOLVED_JWT_SECRET,
+      dataDir: path.join(__dirname, "data"),
     });
     app.listen(port, "0.0.0.0", () => {
       console.log(`[backend] listening on http://0.0.0.0:${port}`);

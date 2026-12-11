@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ApiConfig {
   ApiConfig._();
 
+  static const bool useProduction = true;
   static const String _storageKey = 'server_base_url';
   static const String _productionBaseUrl = 'https://saree.speshway.site';
   static const String _legacyDeadUrl = 'https://ecomb.speshwayhrms.com';
@@ -52,12 +52,10 @@ class ApiConfig {
       return;
     }
 
-    if (!kReleaseMode && saved == null && _envBaseUrl.isEmpty) {
-      unawaited(
-        _discoverFirstReachable(
-          _localCandidates,
-          timeout: const Duration(milliseconds: 1200),
-        ),
+    if (!useProduction && saved == null && _envBaseUrl.isEmpty) {
+      await _discoverFirstReachable(
+        _localCandidates,
+        timeout: const Duration(milliseconds: 900),
       );
     }
   }
@@ -156,8 +154,9 @@ class ApiConfig {
     for (final raw in [
       ?_savedBaseUrl,
       if (_envBaseUrl.isNotEmpty) _envBaseUrl,
-      if (!kReleaseMode) ..._localCandidates,
-      _productionBaseUrl,
+      if (useProduction) _productionBaseUrl,
+      ..._localCandidates,
+      if (!useProduction) _productionBaseUrl,
     ]) {
       final normalized = normalizeUrl(raw);
       if (normalized.isNotEmpty && seen.add(normalized)) {
