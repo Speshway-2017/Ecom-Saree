@@ -29,4 +29,6 @@ backend/.env
 *.sw?
 .env
 backend/.env
+
+#NAVEEEN HERO
 frontend/.env
