@@ -6,7 +6,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
-import '../../widgets/server_settings_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthProvider authProvider;
@@ -178,30 +177,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: Colors.white24),
-                                  ),
-                                  child: IconButton(
-                                    tooltip: 'Server Settings',
-                                    onPressed: () =>
-                                        showServerSettingsDialog(context),
-                                    icon: const Icon(
-                                      Icons.dns_outlined,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      minWidth: 34,
-                                      minHeight: 34,
-                                    ),
-                                    padding: const EdgeInsets.all(6),
-                                  ),
-                                ),
                                 Container(
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.12),
