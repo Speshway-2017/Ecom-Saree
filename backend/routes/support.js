@@ -1,7 +1,9 @@
 import express from "express";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
 import { sendPushToUser } from "../utils/fcm.js";
 
 export default function register({
@@ -14,6 +16,13 @@ export default function register({
 }) {
   const router = express.Router();
   const supportFilePath = path.join(dataDir, "support.json");
+  const supportCreateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many support requests. Please try again later." },
+  });
 
   const readFileTickets = () => {
     try {
@@ -49,22 +58,25 @@ export default function register({
   };
 
   // Customer submits a support message (public or authenticated)
-  router.post("/", async (req, res) => {
+  router.post("/", supportCreateLimiter, async (req, res) => {
     try {
       const { name, email, subject, message } = req.body || {};
-      const cleanName = String(name || "").trim();
-      const cleanEmail = String(email || "").trim().toLowerCase();
-      const cleanSubject = String(subject || "").trim();
-      const cleanMessage = String(message || "").trim();
+      const cleanName = String(name || "").trim().slice(0, 120);
+      const cleanEmail = String(email || "").trim().toLowerCase().slice(0, 160);
+      const cleanSubject = String(subject || "").trim().slice(0, 200);
+      const cleanMessage = String(message || "").trim().slice(0, 4000);
 
       if (!cleanName || !cleanEmail || !cleanMessage) {
         return res.status(400).json({ error: "Name, email, and message are required" });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: "Invalid email address" });
       }
 
       const authEmail = extractOptionalEmail(req);
       const now = Date.now();
       const ticket = {
-        id: `SUP-${now}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+        id: `SUP-${now}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
         userEmail: authEmail || cleanEmail,
         name: cleanName,
         email: cleanEmail,
@@ -127,12 +139,12 @@ export default function register({
     try {
       const id = req.params.id;
       const userEmail = String(req.user?.email || "").toLowerCase();
-      const text = String(req.body?.message || "").trim();
+      const text = String(req.body?.message || "").trim().slice(0, 4000);
       if (!text) return res.status(400).json({ error: "Message is required" });
 
       const now = Date.now();
       const replyObj = {
-        id: `REP-${now}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        id: `REP-${now}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
         sender: "customer",
         message: text,
         createdAt: now,
@@ -207,12 +219,12 @@ export default function register({
   router.post("/admin/:id/reply", authMiddleware, adminOnly, async (req, res) => {
     try {
       const id = req.params.id;
-      const text = String(req.body?.reply || "").trim();
+      const text = String(req.body?.reply || "").trim().slice(0, 4000);
       if (!text) return res.status(400).json({ error: "Reply message is required" });
 
       const now = Date.now();
       const replyObj = {
-        id: `REP-${now}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        id: `REP-${now}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
         sender: "admin",
         message: text,
         createdAt: now,
