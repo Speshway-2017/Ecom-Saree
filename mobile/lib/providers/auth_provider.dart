@@ -103,12 +103,7 @@ class AuthProvider extends ChangeNotifier {
         return BootstrapDestination.home;
       }
 
-      final onboardingDone = await tokenStorage.isOnboardingDone();
-      if (!onboardingDone) {
-        return BootstrapDestination.onboarding;
-      }
-
-      return BootstrapDestination.login;
+      return BootstrapDestination.onboarding;
     } catch (_) {
       return BootstrapDestination.onboarding;
     }
