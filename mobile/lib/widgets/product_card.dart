@@ -7,6 +7,7 @@ import '../models/product.dart';
 import '../providers/auth_provider.dart';
 import '../providers/store_provider.dart';
 import '../screens/cart/checkout_screen.dart';
+import 'lazy_network_image.dart';
 
 class ProductCardWidget extends StatelessWidget {
   final Product product;
@@ -59,11 +60,13 @@ class ProductCardWidget extends StatelessWidget {
                             color: AppTheme.muted,
                             size: 36,
                           )
-                        : Image.network(
-                            imageUrl,
+                        : LazyNetworkImage(
+                            url: imageUrl,
                             fit: BoxFit.cover,
                             alignment: Alignment.topCenter,
-                            errorBuilder: (_, _, _) => const Icon(
+                            cacheWidth: 500,
+                            cloudinaryWidth: 600,
+                            errorWidget: const Icon(
                               Icons.broken_image_outlined,
                               color: AppTheme.muted,
                             ),

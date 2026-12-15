@@ -32,10 +32,21 @@ class ProductsScreen extends StatefulWidget {
 }
 
 class _ProductsScreenState extends State<ProductsScreen> {
+  static const int _pageSize = 20;
+
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   late String _selectedCategory = widget.initialCategory ?? 'All';
   ProductSort _sort = ProductSort.featured;
   String _query = '';
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void didUpdateWidget(covariant ProductsScreen oldWidget) {
@@ -43,13 +54,34 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (widget.initialCategory != null &&
         widget.initialCategory != oldWidget.initialCategory) {
       _selectedCategory = widget.initialCategory!;
+      _visibleCount = _pageSize;
     }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _isLoadingMore) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 320) {
+      final total = _filtered.length;
+      if (_visibleCount < total) {
+        setState(() => _isLoadingMore = true);
+        Future<void>.delayed(const Duration(milliseconds: 120), () {
+          if (!mounted) return;
+          setState(() {
+            _visibleCount = (_visibleCount + _pageSize).clamp(0, total);
+            _isLoadingMore = false;
+          });
+        });
+      }
+    }
   }
 
   List<String> get _allCategories {
@@ -154,6 +186,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               setState(() {
                                 _selectedCategory = 'All';
                                 _sort = ProductSort.featured;
+                                _visibleCount = _pageSize;
                               });
                               Navigator.pop(ctx);
                             },
@@ -182,7 +215,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           label: Text(cat),
                           selected: selected,
                           onSelected: (_) {
-                            setState(() => _selectedCategory = cat);
+                            setState(() {
+                              _selectedCategory = cat;
+                              _visibleCount = _pageSize;
+                            });
                             setSheetState(() {});
                           },
                           selectedColor: AppTheme.primary,
@@ -248,7 +284,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 size: 20,
                               ),
                         onTap: () {
-                          setState(() => _sort = entry.key);
+                          setState(() {
+                            _sort = entry.key;
+                            _visibleCount = _pageSize;
+                          });
                           Navigator.pop(ctx);
                         },
                       );
@@ -267,6 +306,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _filtered;
+    final visibleCount = _visibleCount.clamp(0, items.length);
+    final visibleItems = items.take(visibleCount).toList(growable: false);
+    final hasMore = visibleCount < items.length;
     final hasActiveFilter =
         _selectedCategory != 'All' || _sort != ProductSort.featured;
 
@@ -274,6 +316,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       color: AppTheme.primary,
       onRefresh: widget.onRefresh,
       child: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -310,7 +353,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       Expanded(
                         child: TextField(
                           controller: _searchController,
-                          onChanged: (v) => setState(() => _query = v),
+                          onChanged: (v) => setState(() {
+                            _query = v;
+                            _visibleCount = _pageSize;
+                          }),
                           decoration: InputDecoration(
                             hintText: 'Search sarees...',
                             prefixIcon: const Icon(Icons.search, size: 20),
@@ -319,7 +365,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     icon: const Icon(Icons.close, size: 18),
                                     onPressed: () {
                                       _searchController.clear();
-                                      setState(() => _query = '');
+                                      setState(() {
+                                        _query = '';
+                                        _visibleCount = _pageSize;
+                                      });
                                     },
                                   )
                                 : null,
@@ -393,7 +442,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, hasMore ? 16 : 96),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
@@ -403,7 +452,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    final product = items[index];
+                    final product = visibleItems[index];
                     return ListenableBuilder(
                       listenable: widget.storeProvider,
                       builder: (context, _) => ProductCardWidget(
@@ -423,7 +472,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
                     );
                   },
-                  childCount: items.length,
+                  childCount: visibleItems.length,
+                ),
+              ),
+            ),
+          if (hasMore)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 96),
+                child: Center(
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: AppTheme.primary,
+                    ),
+                  ),
                 ),
               ),
             ),

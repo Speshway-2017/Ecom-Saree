@@ -10,6 +10,7 @@ import '../../providers/store_provider.dart';
 import '../../services/catalog_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/store_service.dart';
+import '../../widgets/lazy_network_image.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/server_settings_dialog.dart';
 import '../cart/cart_screen.dart';
@@ -348,36 +349,39 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomeTab(HomeFeed feed) {
+    final allProductsPreview = feed.products.take(6).toList(growable: false);
     return RefreshIndicator(
       color: AppTheme.primary,
       onRefresh: _refresh,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
-          if (feed.heroSlides.isNotEmpty) _buildHeroCarousel(feed.heroSlides),
+      child: CustomScrollView(
+        slivers: [
+          if (feed.heroSlides.isNotEmpty)
+            SliverToBoxAdapter(child: _buildHeroCarousel(feed.heroSlides)),
           if (feed.categoryTiles.isNotEmpty)
-            _buildCategorySection(feed.categoryTiles),
-          if (feed.bestsellers.isNotEmpty)
-            _buildProductGridSection('Bestsellers', feed.bestsellers),
-          if (feed.featured.isNotEmpty)
-            _buildProductGridSection('Featured Collection', feed.featured),
-          if (feed.products.isNotEmpty)
-            _buildProductGridSection(
-              'All Sarees',
-              feed.products.take(6).toList(),
+            SliverToBoxAdapter(
+              child: _buildCategorySection(feed.categoryTiles),
             ),
+          if (feed.bestsellers.isNotEmpty)
+            ..._buildProductGridSlivers('Bestsellers', feed.bestsellers),
+          if (feed.featured.isNotEmpty)
+            ..._buildProductGridSlivers('Featured Collection', feed.featured),
+          if (allProductsPreview.isNotEmpty)
+            ..._buildProductGridSlivers('All Sarees', allProductsPreview),
           if (feed.heroSlides.isEmpty &&
               feed.categoryTiles.isEmpty &&
               feed.products.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text(
-                  'No sarees available right now.',
-                  style: TextStyle(color: AppTheme.muted),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(
+                  child: Text(
+                    'No sarees available right now.',
+                    style: TextStyle(color: AppTheme.muted),
+                  ),
                 ),
               ),
             ),
+          const SliverToBoxAdapter(child: SizedBox(height: 96)),
         ],
       ),
     );
@@ -402,11 +406,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        url,
+                      LazyNetworkImage(
+                        url: url,
                         fit: BoxFit.cover,
                         alignment: Alignment.topCenter,
-                        errorBuilder: (_, _, _) => Container(
+                        cacheWidth: 900,
+                        cloudinaryWidth: 1000,
+                        errorWidget: Container(
                           color: AppTheme.primary.withValues(alpha: 0.15),
                           child: const Icon(
                             Icons.image_outlined,
@@ -557,11 +563,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Icons.category_outlined,
                                     color: AppTheme.primary,
                                   )
-                                : Image.network(
-                                    url,
+                                : LazyNetworkImage(
+                                    url: url,
                                     fit: BoxFit.cover,
                                     alignment: Alignment.topCenter,
-                                    errorBuilder: (_, _, _) => const Icon(
+                                    cacheWidth: 400,
+                                    cloudinaryWidth: 500,
+                                    errorWidget: const Icon(
                                       Icons.category_outlined,
                                       color: AppTheme.primary,
                                     ),
@@ -637,13 +645,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildProductGridSection(String title, List<Product> products) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  List<Widget> _buildProductGridSlivers(
+    String title,
+    List<Product> products,
+  ) {
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+          child: Row(
             children: [
               Expanded(
                 child: Text(
@@ -664,18 +674,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.62,
-            ),
-            itemCount: products.length,
-            itemBuilder: (_, idx) {
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.62,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (_, idx) {
               final product = products[idx];
               return ListenableBuilder(
                 listenable: _storeProvider,
@@ -696,10 +707,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
+            childCount: products.length,
           ),
-        ],
+        ),
       ),
-    );
+    ];
   }
 
   Widget _buildBottomNav() {
