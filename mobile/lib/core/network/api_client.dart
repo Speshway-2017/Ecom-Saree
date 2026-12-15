@@ -66,8 +66,12 @@ class ApiClient {
     Future<http.Response> Function(String baseUrl) requestFn,
   ) async {
     final initialUrl = _baseUrl;
+    final requestTimeout =
+        baseUrlOverride == null && ApiConfig.isLocalOrPrivateUrl(initialUrl)
+            ? const Duration(seconds: 4)
+            : ApiConfig.timeout;
     try {
-      final response = await requestFn(initialUrl).timeout(ApiConfig.timeout);
+      final response = await requestFn(initialUrl).timeout(requestTimeout);
       return _decodeResponse(response);
     } on SocketException {
       return _retryWithDiscoveredServer(requestFn, initialUrl);

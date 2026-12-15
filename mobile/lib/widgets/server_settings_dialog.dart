@@ -181,6 +181,32 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
               children: [
                 ActionChip(
                   label: const Text(
+                    'Production (Live)',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  onPressed: () {
+                    _controller.text = ApiConfig.defaultBaseUrl;
+                    setState(() {
+                      _testSuccess = null;
+                      _statusMessage = null;
+                    });
+                  },
+                ),
+                ActionChip(
+                  label: const Text(
+                    'Local Wi-Fi (192.168.1.6)',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  onPressed: () {
+                    _controller.text = 'http://192.168.1.6:3001';
+                    setState(() {
+                      _testSuccess = null;
+                      _statusMessage = null;
+                    });
+                  },
+                ),
+                ActionChip(
+                  label: const Text(
                     'localhost:3001',
                     style: TextStyle(fontSize: 12),
                   ),

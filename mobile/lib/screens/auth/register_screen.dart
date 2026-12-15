@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,11 +7,17 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/store_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   final AuthProvider authProvider;
+  final StoreProvider? storeProvider;
 
-  const RegisterScreen({super.key, required this.authProvider});
+  const RegisterScreen({
+    super.key,
+    required this.authProvider,
+    this.storeProvider,
+  });
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -19,6 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
@@ -34,8 +43,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       await widget.authProvider.register(
         name: _nameController.text,
         email: _emailController.text,
+        phone: _phoneController.text,
         password: _passwordController.text,
       );
+      if (widget.storeProvider != null) {
+        unawaited(widget.storeProvider!.syncWithServer().catchError((_) {}));
+      }
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } on ApiException catch (e) {
@@ -89,6 +102,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -374,6 +388,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                     hintText: 'you@example.com',
                                                     prefixIcon:
                                                         Icons.email_outlined,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 14),
+                                            _buildFieldLabel('MOBILE NUMBER'),
+                                            const SizedBox(height: 6),
+                                            TextFormField(
+                                              controller: _phoneController,
+                                              keyboardType: TextInputType.phone,
+                                              textInputAction:
+                                                  TextInputAction.next,
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .digitsOnly,
+                                                LengthLimitingTextInputFormatter(
+                                                  10,
+                                                ),
+                                              ],
+                                              validator: (value) {
+                                                final t = (value ?? '').trim();
+                                                if (t.isEmpty) {
+                                                  return 'Mobile number is required';
+                                                }
+                                                if (!RegExp(r'^[6789]\d{9}$')
+                                                    .hasMatch(t)) {
+                                                  return 'Enter a valid 10-digit mobile number';
+                                                }
+                                                return null;
+                                              },
+                                              decoration:
+                                                  _buildInputDecoration(
+                                                    hintText:
+                                                        '10-digit mobile number',
+                                                    prefixIcon:
+                                                        Icons.phone_outlined,
                                                   ),
                                             ),
                                             const SizedBox(height: 14),

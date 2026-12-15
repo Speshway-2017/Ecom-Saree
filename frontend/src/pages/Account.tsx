@@ -19,11 +19,13 @@ import {
   Pencil,
   ShieldCheck,
   Camera,
+  Settings,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
-import { authFetch, clearAuth, getRole, getToken, getEmail } from "@/lib/auth";
+import { authFetch, clearAuth, getRole, getToken, getEmail, setToken } from "@/lib/auth";
 import { isValidEmailFormat } from "@/lib/validation";
 import type { Product } from "@/types/product";
 import {
@@ -62,6 +64,17 @@ const Account = () => {
   });
   const [ordersCount, setOrdersCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(() => getWishlist().length);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [emailForm, setEmailForm] = useState({
+    newEmail: "",
+    password: "",
+  });
+  const [savingEmail, setSavingEmail] = useState(false);
   const role = getRole();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -155,6 +168,31 @@ const Account = () => {
     navigate("/login");
   };
 
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const res = await authFetch("/api/auth/me", { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete account");
+      }
+      clearAuth();
+      clearCart();
+      clearWishlist();
+      toast.success("Account deleted successfully");
+      setDeleteOpen(false);
+      navigate("/login", { replace: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to delete account");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (role === "admin") {
     return (
       <div className="container px-4 py-16 text-center">
@@ -192,7 +230,9 @@ const Account = () => {
       ? "orders"
       : activeTab === "wishlist"
         ? "wishlist"
-        : "personal-info";
+        : activeTab === "settings"
+          ? "settings"
+          : "personal-info";
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -523,21 +563,21 @@ const Account = () => {
   );
 
   return (
-    <div className="px-3 sm:px-4 md:px-8 py-4 sm:py-8 md:py-8 pb-8 md:min-h-[calc(100vh-4rem)] md:flex md:flex-col">
+    <div className="px-3 sm:px-4 md:px-8 py-4 md:py-4 md:flex md:flex-col">
       {/* Desktop Editorial 2-Column Dashboard */}
       <div className="hidden md:flex md:flex-1 w-full">
-        <div className="w-full grid md:grid-cols-[300px_minmax(0,1fr)] gap-6 items-stretch">
+        <div className="w-full grid md:grid-cols-[300px_minmax(0,1fr)] gap-5 items-stretch">
           {/* Left Sidebar */}
-          <aside className="h-full">
-            <nav className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm space-y-1.5 h-full flex flex-col justify-between">
-              <div className="space-y-1.5">
+          <aside className="md:sticky md:top-20 md:self-start md:h-[calc(100vh-6rem)]">
+            <nav className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm h-full flex flex-col justify-between">
+              <div className="space-y-1">
               <button
                 type="button"
                 onClick={() => {
                   setEditingPersonal(false);
                   setSearchParams({ tab: "personal-info" });
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
                   desktopTab === "personal-info"
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-foreground/80 hover:bg-muted/50"
@@ -556,7 +596,7 @@ const Account = () => {
                   setEditingPersonal(false);
                   setSearchParams({ tab: "orders" });
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
                   desktopTab === "orders"
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-foreground/80 hover:bg-muted/50"
@@ -575,7 +615,7 @@ const Account = () => {
                   setEditingPersonal(false);
                   setSearchParams({ tab: "wishlist" });
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
                   desktopTab === "wishlist"
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-foreground/80 hover:bg-muted/50"
@@ -588,11 +628,9 @@ const Account = () => {
                 <ChevronRight className="h-4 w-4 opacity-60" />
               </button>
 
-              <div className="my-1.5 border-t border-border/60" />
-
               <Link
                 to="/track-order"
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+                className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
               >
                 <span className="flex items-center gap-2.5">
                   <Truck className="h-4 w-4" />
@@ -602,19 +640,8 @@ const Account = () => {
               </Link>
 
               <Link
-                to="/products"
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
-              >
-                <span className="flex items-center gap-2.5">
-                  <ShoppingBag className="h-4 w-4" />
-                  Browse Sarees
-                </span>
-                <ChevronRight className="h-4 w-4 opacity-60" />
-              </Link>
-
-              <Link
-                to="/pages/contact-us"
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+                to="/customer-support"
+                className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
               >
                 <span className="flex items-center gap-2.5">
                   <HeadphonesIcon className="h-4 w-4" />
@@ -622,15 +649,34 @@ const Account = () => {
                 </span>
                 <ChevronRight className="h-4 w-4 opacity-60" />
               </Link>
+
+              <Link
+                to="/settings"
+                className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-60" />
+              </Link>
               </div>
-              <div className="pt-2 mt-2 border-t border-border/60">
+              <div className="pt-2 mt-2">
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                  onClick={() => setLogoutOpen(true)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <LogOut className="h-4 w-4" />
                   Log Out
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(true)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Account
                 </button>
               </div>
             </nav>
@@ -652,17 +698,215 @@ const Account = () => {
                 <OrdersContent />
               </div>
             )}
-            {desktopTab === "wishlist" && (
-              <div className="space-y-4">
+            {desktopTab === "wishlist" && <WishlistContent />}
+            {desktopTab === "settings" && (
+              <div className="space-y-6">
                 <div>
                   <h2 className="font-serif text-2xl font-bold uppercase tracking-wide">
-                    Saved Wishlist
+                    Account Settings
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {wishlistCount} {wishlistCount === 1 ? "saree" : "sarees"} saved
+                    Manage your password, email address, and store policies
                   </p>
                 </div>
-                <WishlistContent />
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                  {/* Change Password */}
+                  <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                        <Lock className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif text-lg font-bold">Change Password</h3>
+                        <p className="text-xs text-muted-foreground">8–18 characters, no spaces</p>
+                      </div>
+                    </div>
+                    <form
+                      className="space-y-3"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+                          toast.error("Please fill in current and new password");
+                          return;
+                        }
+                        if (passwordForm.newPassword.length < 8 || passwordForm.newPassword.length > 18 || /\s/.test(passwordForm.newPassword)) {
+                          toast.error("New password must be 8–18 characters with no spaces");
+                          return;
+                        }
+                        if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+                          toast.error("New passwords do not match");
+                          return;
+                        }
+                        setSavingPassword(true);
+                        try {
+                          const apiBase = import.meta.env.VITE_API_URL || "";
+                          const res = await authFetch(`${apiBase}/api/auth/change-password`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              currentPassword: passwordForm.currentPassword,
+                              newPassword: passwordForm.newPassword,
+                            }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            toast.error(data.error || "Failed to change password");
+                          } else {
+                            toast.success("Password updated successfully");
+                            setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+                          }
+                        } catch {
+                          toast.error("Unable to connect to server");
+                        } finally {
+                          setSavingPassword(false);
+                        }
+                      }}
+                    >
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">Current Password</label>
+                        <Input
+                          type="password"
+                          value={passwordForm.currentPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                          placeholder="Enter current password"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">New Password</label>
+                        <Input
+                          type="password"
+                          value={passwordForm.newPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                          placeholder="8–18 characters"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">Confirm New Password</label>
+                        <Input
+                          type="password"
+                          value={passwordForm.confirmPassword}
+                          onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                          placeholder="Re-enter new password"
+                          className="mt-1"
+                        />
+                      </div>
+                      <Button type="submit" disabled={savingPassword} className="w-full rounded-xl">
+                        {savingPassword ? "Updating..." : "Update Password"}
+                      </Button>
+                    </form>
+                  </div>
+
+                  {/* Change Email */}
+                  <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                        <Mail className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif text-lg font-bold">Change Email Address</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Current: {profile?.email || getEmail() || "—"}
+                        </p>
+                      </div>
+                    </div>
+                    <form
+                      className="space-y-3"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const newEmail = emailForm.newEmail.trim().toLowerCase();
+                        if (!newEmail || !isValidEmailFormat(newEmail)) {
+                          toast.error("Please enter a valid new email address");
+                          return;
+                        }
+                        if (!emailForm.password) {
+                          toast.error("Please enter your current password");
+                          return;
+                        }
+                        setSavingEmail(true);
+                        try {
+                          const apiBase = import.meta.env.VITE_API_URL || "";
+                          const res = await authFetch(`${apiBase}/api/auth/change-email`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              newEmail,
+                              password: emailForm.password,
+                            }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            toast.error(data.error || "Failed to change email");
+                          } else {
+                            if (data.token) {
+                              setToken(data.token, data.user?.role || role || "user");
+                            }
+                            setProfile((prev) => (prev ? { ...prev, email: newEmail } : prev));
+                            setEmailForm({ newEmail: "", password: "" });
+                            toast.success("Email updated successfully");
+                          }
+                        } catch {
+                          toast.error("Unable to connect to server");
+                        } finally {
+                          setSavingEmail(false);
+                        }
+                      }}
+                    >
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">New Email Address</label>
+                        <Input
+                          type="email"
+                          value={emailForm.newEmail}
+                          onChange={(e) => setEmailForm({ ...emailForm, newEmail: e.target.value })}
+                          placeholder="Enter new email"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">Current Password</label>
+                        <Input
+                          type="password"
+                          value={emailForm.password}
+                          onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
+                          placeholder="Confirm with password"
+                          className="mt-1"
+                        />
+                      </div>
+                      <Button type="submit" disabled={savingEmail} className="w-full rounded-xl">
+                        {savingEmail ? "Updating..." : "Update Email"}
+                      </Button>
+                    </form>
+                  </div>
+                </div>
+
+                {/* Policies & Legal */}
+                <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm space-y-3">
+                  <h3 className="font-serif text-lg font-bold">Policies &amp; Support</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Link
+                      to="/pages/terms-conditions"
+                      className="flex items-center justify-between rounded-xl border border-border/70 px-4 py-3 text-sm font-medium hover:bg-muted/50 transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldCheck className="h-4 w-4 text-primary" />
+                        Terms &amp; Conditions
+                      </span>
+                      <ChevronRight className="h-4 w-4 opacity-60" />
+                    </Link>
+                    <Link
+                      to="/pages/privacy-policy"
+                      className="flex items-center justify-between rounded-xl border border-border/70 px-4 py-3 text-sm font-medium hover:bg-muted/50 transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldCheck className="h-4 w-4 text-primary" />
+                        Privacy Policy
+                      </span>
+                      <ChevronRight className="h-4 w-4 opacity-60" />
+                    </Link>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -709,7 +953,7 @@ const Account = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSearchParams({ tab: "wishlist" })}
+              onClick={() => setSearchParams({ tab: "wishlist", from: "profile" })}
               className="rounded-xl bg-white/10 hover:bg-white/15 transition-colors px-3 py-2.5 text-left"
             >
               <p className="text-lg sm:text-xl font-bold leading-none">
@@ -767,6 +1011,25 @@ const Account = () => {
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </button>
 
+              <button
+                type="button"
+                onClick={() => setSearchParams({ tab: "wishlist", from: "profile" })}
+                className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <Heart className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">My Wishlist</p>
+                    <p className="text-xs text-muted-foreground">
+                      Your saved sarees
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </button>
+
               <Link
                 to="/track-order"
                 className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
@@ -786,25 +1049,7 @@ const Account = () => {
               </Link>
 
               <Link
-                to="/products"
-                className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <ShoppingBag className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Browse Sarees</p>
-                    <p className="text-xs text-muted-foreground">
-                      Explore new arrivals & silk collection
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-
-              <Link
-                to="/pages/contact-us"
+                to="/customer-support"
                 className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
               >
                 <div className="flex items-center gap-3">
@@ -820,15 +1065,59 @@ const Account = () => {
                 </div>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </Link>
+
+              <Link
+                to="/settings"
+                className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <Settings className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Settings</p>
+                    <p className="text-xs text-muted-foreground">
+                      Password, email &amp; policies
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+
+              <Link
+                to="/pages/terms-conditions"
+                className="flex items-center justify-between px-4 py-3.5 hover:bg-muted/40 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Terms &amp; Conditions</p>
+                    <p className="text-xs text-muted-foreground">
+                      Read store terms &amp; policies
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
             </div>
 
             <Button
               variant="outline"
               className="w-full h-11 rounded-xl border-destructive/30 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-              onClick={handleLogout}
+              onClick={() => setLogoutOpen(true)}
             >
               <LogOut className="h-4 w-4 mr-2" />
               Log Out
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full h-11 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Account
             </Button>
           </div>
         )}
@@ -908,7 +1197,13 @@ const Account = () => {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setSearchParams({})}
+              onClick={() => {
+                if (searchParams.get("from") === "profile") {
+                  setSearchParams({});
+                } else {
+                  navigate("/");
+                }
+              }}
               className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
             >
               <ArrowLeft className="h-4 w-4 mr-1.5" />
@@ -917,12 +1212,262 @@ const Account = () => {
             <WishlistContent />
           </div>
         )}
+
+        {activeTab === "settings" && (
+          <div className="space-y-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchParams({})}
+              className="-ml-2 text-muted-foreground hover:text-foreground hover:bg-primary/10"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1.5" />
+              Back
+            </Button>
+            <div>
+              <h2 className="font-serif text-xl font-bold uppercase tracking-wide">
+                Account Settings
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Manage your password, email address, and store policies
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-base font-bold">Change Password</h3>
+                  <p className="text-xs text-muted-foreground">8–18 characters, no spaces</p>
+                </div>
+              </div>
+              <form
+                className="space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+                    toast.error("Please fill in current and new password");
+                    return;
+                  }
+                  if (passwordForm.newPassword.length < 8 || passwordForm.newPassword.length > 18 || /\s/.test(passwordForm.newPassword)) {
+                    toast.error("New password must be 8–18 characters with no spaces");
+                    return;
+                  }
+                  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+                    toast.error("New passwords do not match");
+                    return;
+                  }
+                  setSavingPassword(true);
+                  try {
+                    const apiBase = import.meta.env.VITE_API_URL || "";
+                    const res = await authFetch(`${apiBase}/api/auth/change-password`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        currentPassword: passwordForm.currentPassword,
+                        newPassword: passwordForm.newPassword,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      toast.error(data.error || "Failed to change password");
+                    } else {
+                      toast.success("Password updated successfully");
+                      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+                    }
+                  } catch {
+                    toast.error("Unable to connect to server");
+                  } finally {
+                    setSavingPassword(false);
+                  }
+                }}
+              >
+                <Input
+                  type="password"
+                  value={passwordForm.currentPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                  placeholder="Current password"
+                />
+                <Input
+                  type="password"
+                  value={passwordForm.newPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                  placeholder="New password (8–18 chars)"
+                />
+                <Input
+                  type="password"
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                  placeholder="Confirm new password"
+                />
+                <Button type="submit" disabled={savingPassword} className="w-full rounded-xl">
+                  {savingPassword ? "Updating..." : "Update Password"}
+                </Button>
+              </form>
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <Mail className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-base font-bold">Change Email Address</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Current: {profile?.email || getEmail() || "—"}
+                  </p>
+                </div>
+              </div>
+              <form
+                className="space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const newEmail = emailForm.newEmail.trim().toLowerCase();
+                  if (!newEmail || !isValidEmailFormat(newEmail)) {
+                    toast.error("Please enter a valid new email address");
+                    return;
+                  }
+                  if (!emailForm.password) {
+                    toast.error("Please enter your current password");
+                    return;
+                  }
+                  setSavingEmail(true);
+                  try {
+                    const apiBase = import.meta.env.VITE_API_URL || "";
+                    const res = await authFetch(`${apiBase}/api/auth/change-email`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        newEmail,
+                        password: emailForm.password,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      toast.error(data.error || "Failed to change email");
+                    } else {
+                      if (data.token) {
+                        setToken(data.token, data.user?.role || role || "user");
+                      }
+                      setProfile((prev) => (prev ? { ...prev, email: newEmail } : prev));
+                      setEmailForm({ newEmail: "", password: "" });
+                      toast.success("Email updated successfully");
+                    }
+                  } catch {
+                    toast.error("Unable to connect to server");
+                  } finally {
+                    setSavingEmail(false);
+                  }
+                }}
+              >
+                <Input
+                  type="email"
+                  value={emailForm.newEmail}
+                  onChange={(e) => setEmailForm({ ...emailForm, newEmail: e.target.value })}
+                  placeholder="New email address"
+                />
+                <Input
+                  type="password"
+                  value={emailForm.password}
+                  onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
+                  placeholder="Current password"
+                />
+                <Button type="submit" disabled={savingEmail} className="w-full rounded-xl">
+                  {savingEmail ? "Updating..." : "Update Email"}
+                </Button>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
+
+      {logoutOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log Out"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="font-serif text-lg font-bold text-foreground">
+                Log Out?
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Are you sure you want to log out of your account?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setLogoutOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full"
+                onClick={() => {
+                  setLogoutOpen(false);
+                  handleLogout();
+                }}
+              >
+                Log Out
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete Account"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-xl space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="font-serif text-lg font-bold text-foreground">
+                Delete Account?
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                This will permanently delete your account, saved cart, and wishlist. This action cannot be undone.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={deleting}
+                onClick={() => setDeleteOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="w-full"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+              >
+                {deleting ? "Deleting..." : "Delete Account"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
 const WishlistContent = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState<Product[]>([]);
 
   const updateItems = () => {
@@ -968,62 +1513,90 @@ const WishlistContent = () => {
   }
 
   return (
-    <div className="bg-card rounded-2xl border p-4 sm:p-6 shadow-sm">
-      <h2 className="font-serif text-lg sm:text-xl font-bold mb-4">
-        My Wishlist ({items.length})
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+    <div className="space-y-3">
+      <div>
+        <h2 className="font-serif text-xl sm:text-2xl font-bold text-foreground">
+          My Wishlist
+        </h2>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {items.length} {items.length === 1 ? "saree" : "sarees"} saved
+        </p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
         {items.map((p) => {
           const priceStr = `₹${Number(p.price).toLocaleString()}`;
+          const outOfStock = p.stock !== undefined && Number(p.stock) <= 0;
+          const discount = Number(p.discount || 0);
           return (
             <div
               key={p.id}
-              className="border rounded-xl p-3 sm:p-4 flex gap-3.5 min-w-0 bg-background/40"
+              className="rounded-xl border bg-card shadow-sm overflow-hidden flex flex-col min-w-0"
             >
-              <Link
-                to={`/product/${p.id}`}
-                className="w-20 h-24 shrink-0 overflow-hidden rounded-lg"
-              >
-                <img
-                  src={p.images?.[0] ?? "/placeholder.svg"}
-                  alt={p.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              </Link>
-              <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
-                <div>
+              <div className="relative aspect-[5/6] bg-muted/20 overflow-hidden">
+                <Link to={`/product/${p.id}`} className="block w-full h-full">
+                  <img
+                    src={p.images?.[0] ?? "/placeholder.svg"}
+                    alt={p.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </Link>
+                {discount > 0 && (
+                  <span className="absolute top-2 left-2 rounded-full bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 shadow-sm">
+                    {discount}% OFF
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label="Remove from wishlist"
+                  onClick={() => {
+                    if (p.id) {
+                      removeFromWishlist(String(p.id));
+                      updateItems();
+                    }
+                  }}
+                  className="absolute top-2 right-2 h-8 w-8 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-primary hover:scale-105 transition-transform"
+                >
+                  <Heart className="h-4 w-4 fill-primary text-primary" />
+                </button>
+              </div>
+              <div className="p-2 sm:p-2.5 flex flex-col flex-1 justify-between gap-2">
+                <div className="min-w-0">
                   <Link
                     to={`/product/${p.id}`}
-                    className="font-semibold text-sm line-clamp-1 hover:text-primary"
+                    className="block font-semibold text-xs capitalize truncate hover:text-primary"
                     title={p.name}
                   >
                     {p.name}
                   </Link>
-                  <p className="text-sm font-bold text-primary mt-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-primary mt-0.5">
                     {priceStr}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   <Button
+                    type="button"
                     size="sm"
-                    className="flex-1 sm:flex-initial rounded-lg h-8 text-xs"
-                    onClick={() => addToCart(p, 1)}
-                  >
-                    Add to Cart
-                  </Button>
-                  <Button
                     variant="outline"
-                    size="icon"
-                    className="h-8 w-8 shrink-0 rounded-lg text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                    aria-label="Remove from wishlist"
+                    disabled={outOfStock}
+                    className="h-7 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold text-primary border-border hover:bg-primary/5"
                     onClick={() => {
-                      if (p.id) {
-                        removeFromWishlist(String(p.id));
-                        updateItems();
-                      }
+                      addToCart(p, 1);
+                      toast.success("Added to cart");
                     }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {outOfStock ? "Sold Out" : "Add to Cart"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={outOfStock}
+                    className="h-7 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/90"
+                    onClick={() => {
+                      addToCart(p, 1);
+                      navigate("/checkout");
+                    }}
+                  >
+                    Buy Now
                   </Button>
                 </div>
               </div>

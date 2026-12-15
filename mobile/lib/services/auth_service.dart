@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/network/api_client.dart';
 import '../core/utils/validators.dart';
 import '../models/user.dart';
@@ -16,17 +18,62 @@ class AuthService {
 
   ApiClient get apiClient => _api;
 
+  Future<void> _cachePhoneMapping(User user) async {
+    final rawPhone = user.phone?.replaceAll(RegExp(r'\D'), '') ?? '';
+    final normalizedPhone = rawPhone.length > 10
+        ? rawPhone.substring(rawPhone.length - 10)
+        : rawPhone;
+    final email = Validators.normalizeEmail(user.email);
+    if (normalizedPhone.length != 10 || email.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('phone_email_$normalizedPhone', email);
+  }
+
+  Future<String?> _lookupCachedEmailForPhone(String phoneDigits) async {
+    final normalized = phoneDigits.length > 10
+        ? phoneDigits.substring(phoneDigits.length - 10)
+        : phoneDigits;
+    if (normalized.length != 10) return null;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('phone_email_$normalized');
+  }
+
   Future<AuthResult> login({
     required String email,
     required String password,
   }) async {
-    final data = await _api.post(
-      '/api/auth/login',
-      body: {
-        'email': Validators.normalizeEmail(email),
-        'password': password,
-      },
-    );
+    final raw = email.trim();
+    final isEmail = raw.contains('@');
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+
+    dynamic data;
+    try {
+      data = await _api.post(
+        '/api/auth/login',
+        body: {
+          'email': isEmail ? Validators.normalizeEmail(raw) : raw,
+          if (!isEmail && digits.isNotEmpty) 'phone': digits,
+          'password': password,
+        },
+      );
+    } on ApiException catch (e) {
+      if (!isEmail && e.statusCode == 400) {
+        final cachedEmail = await _lookupCachedEmailForPhone(digits);
+        if (cachedEmail != null && cachedEmail.isNotEmpty) {
+          data = await _api.post(
+            '/api/auth/login',
+            body: {
+              'email': cachedEmail,
+              'password': password,
+            },
+          );
+        } else {
+          rethrow;
+        }
+      } else {
+        rethrow;
+      }
+    }
 
     if (data is! Map<String, dynamic> ||
         data['token'] == null ||
@@ -42,6 +89,7 @@ class AuthService {
       );
     }
 
+    await _cachePhoneMapping(user);
     return AuthResult(token: data['token'].toString(), user: user);
   }
 
@@ -49,13 +97,16 @@ class AuthService {
   Future<AuthResult> register({
     required String name,
     required String email,
+    String? phone,
     required String password,
   }) async {
+    final trimmedPhone = phone?.trim() ?? '';
     final data = await _api.post(
       '/api/auth/register',
       body: {
         'name': name.trim(),
         'email': Validators.normalizeEmail(email),
+        if (trimmedPhone.isNotEmpty) 'phone': trimmedPhone,
         'password': password,
       },
     );
@@ -73,6 +124,7 @@ class AuthService {
         statusCode: 403,
       );
     }
+    await _cachePhoneMapping(user);
     return AuthResult(token: data['token'].toString(), user: user);
   }
 
@@ -88,6 +140,7 @@ class AuthService {
         statusCode: 403,
       );
     }
+    await _cachePhoneMapping(user);
     return user;
   }
 

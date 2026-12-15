@@ -110,7 +110,7 @@ export async function register(payload: { email: string; password: string; name?
   return data;
 }
 
-export async function login(payload: { email: string; password: string }) {
+export async function login(payload: { email?: string; phone?: string; password: string }) {
   const apiUrl = apiBase ? `${apiBase}/api/auth/login` : "/api/auth/login";
   const res = await fetch(apiUrl, {
     method: "POST",

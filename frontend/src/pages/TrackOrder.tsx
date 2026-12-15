@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiBase } from "@/lib/auth";
 import { ArrowLeft, Package, Search } from "lucide-react";
+import { AccountSidebar } from "@/components/AccountSidebar";
 
 type ProgressT = { placed?: number; dispatched?: number; in_transit?: number; out_for_delivery?: number; delivered?: number };
 type Item = { productId: string; trackingId?: string; name: string; image?: string; quantity: number; price?: number; progress?: ProgressT };
@@ -67,9 +68,12 @@ const TrackOrder = () => {
   };
 
   return (
-    <div className="px-4 md:px-8 py-6 sm:py-8 md:min-h-[calc(100vh-4rem)] md:flex md:flex-col">
-      <div className="w-full md:flex-1 md:flex md:flex-col">
-        <div className="mb-4">
+    <div className="px-3 sm:px-4 md:px-8 py-4 md:py-4 md:flex md:flex-col">
+      <div className="w-full md:flex-1 md:grid md:grid-cols-[300px_minmax(0,1fr)] md:gap-5 md:items-stretch">
+        <AccountSidebar active="track-order" />
+
+        <div className="w-full min-w-0 md:flex-1 md:flex md:flex-col">
+        <div className="mb-4 md:hidden">
           <Button
             type="button"
             variant="ghost"
@@ -82,7 +86,7 @@ const TrackOrder = () => {
           </Button>
         </div>
 
-        <div className="md:flex-1 md:flex md:flex-col md:justify-center w-full">
+        <div className="md:flex-1 md:flex md:flex-col md:pt-2 w-full">
         <div className="text-center mb-8">
           <h1 className="font-serif text-3xl md:text-4xl font-bold mb-2">Track Your Order</h1>
           <p className="text-muted-foreground">Enter your 12-digit tracking ID to check your order status</p>
@@ -274,6 +278,7 @@ const TrackOrder = () => {
             <p className="text-muted-foreground">Enter a tracking ID above to view your order status</p>
           </div>
         )}
+        </div>
         </div>
       </div>
     </div>

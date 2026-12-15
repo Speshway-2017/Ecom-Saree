@@ -34,6 +34,7 @@ import registerPayments from "./routes/payments.js";
 import registerBlogs from "./routes/blogs.js";
 import registerGallery from "./routes/gallery.js";
 import registerNotifications from "./routes/notifications.js";
+import registerSupport from "./routes/support.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +48,23 @@ const RESOLVED_JWT_SECRET = JWT_SECRET || "dev-secret";
 const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.disable("x-powered-by");
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    frameguard: { action: "deny" },
+  })
+);
+app.use((req, res, next) => {
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+app.use("/api/auth", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.setHeader("Pragma", "no-cache");
+  next();
+});
 // CORS Configuration
 const defaultOrigins = [
   (process.env.FRONTEND_URL || "http://localhost:8080").replace(/\/+$/, ""),
@@ -149,18 +166,36 @@ function sanitizeMongoInput(req, res, next) {
 app.use(sanitizeMongoInput);
 
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
+  windowMs: 60 * 1000,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: "Too many requests, please try again shortly." },
+});
+const sensitiveActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === "GET",
+  message: { error: "Too many requests, please try again shortly." },
 });
 app.use("/api", apiLimiter);
+app.use("/api/payments", sensitiveActionLimiter);
+app.use("/api/orders", sensitiveActionLimiter);
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
 
 app.use(
   "/uploads",
   express.static(path.join(__dirname, "uploads"), {
+    maxAge: "7d",
+    immutable: true,
     setHeaders: (res) => {
       res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
     },
   })
 );
@@ -946,6 +981,14 @@ initDb().finally(() => {
       getBanners: () => banners,
       getCarousel: () => carousel,
       getCategoryTiles: () => categoryTiles,
+    });
+    registerSupport({
+      app,
+      getDb: () => db,
+      authMiddleware,
+      adminOnly,
+      jwtSecret: RESOLVED_JWT_SECRET,
+      dataDir: path.join(__dirname, "data"),
     });
     app.listen(port, "0.0.0.0", () => {
       console.log(`[backend] listening on http://0.0.0.0:${port}`);

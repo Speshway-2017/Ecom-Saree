@@ -4,24 +4,49 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/sonner";
+import { apiBase, authFetch, getToken } from "@/lib/auth";
 
 const ContactUs = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) {
       toast.error("Please fill in your name, email, and message.");
       return;
     }
-    toast.success("Message sent! We will get back to you shortly.");
-    setName("");
-    setEmail("");
-    setSubject("");
-    setMessage("");
+    setSending(true);
+    try {
+      const caller = getToken() ? authFetch : fetch;
+      const res = await caller(`${apiBase}/api/support`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          subject: subject.trim(),
+          message: message.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to send message.");
+        return;
+      }
+      toast.success("Message sent! Our support team will get back to you shortly.");
+      setName("");
+      setEmail("");
+      setSubject("");
+      setMessage("");
+    } catch {
+      toast.error("Unable to connect to server.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (

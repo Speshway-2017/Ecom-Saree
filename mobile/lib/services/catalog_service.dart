@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/network/api_client.dart';
 import '../models/category_tile.dart';
 import '../models/product.dart';
@@ -138,6 +142,16 @@ class CatalogService {
             .toList()
         : <Product>[];
 
+    if (rawProducts is List && rawProducts.isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'cached_products_v1',
+          jsonEncode(rawProducts.take(40).toList()),
+        );
+      } catch (_) {}
+    }
+
     final categories = (results[7] as List)
         .map((e) => e is Map ? (e['name'] ?? '').toString() : e.toString())
         .where((e) => e.trim().isNotEmpty)
@@ -152,6 +166,22 @@ class CatalogService {
       featured: featured,
       products: products,
     );
+  }
+
+  Future<List<Product>> loadCachedProducts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('cached_products_v1');
+      if (raw == null || raw.isEmpty) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .map(Product.fromJson)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
   }
 
   Future<List<dynamic>> _safeGetList(String path) async {

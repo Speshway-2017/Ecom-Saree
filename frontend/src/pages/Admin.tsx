@@ -136,6 +136,7 @@ const Admin = () => {
 
   const { data: adminOrders = [] } = useQuery<Array<{
     id: string;
+    user?: string;
     total?: number;
     status?: string;
     createdAt?: number;
@@ -144,30 +145,35 @@ const Admin = () => {
   }>>({
     queryKey: ["admin-overview-orders"],
     queryFn: async () => {
-      const res = await authFetch("/api/admin/orders");
+      const res = await authFetch("/api/admin/orders", { cache: "no-store" });
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     },
     enabled: isAdmin,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
-  const { data: adminCustomers = [] } = useQuery<Array<{
+  const { data: adminCustomers = [], isLoading: customersLoading } = useQuery<Array<{
     email: string;
     name?: string | null;
     phone?: string | null;
     city?: string | null;
     state?: string | null;
     createdAt?: number | null;
+    lastLoginAt?: number | null;
   }>>({
     queryKey: ["admin-customers"],
     queryFn: async () => {
-      const res = await authFetch("/api/auth/admin/customers");
+      const res = await authFetch("/api/auth/admin/customers", { cache: "no-store" });
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     },
     enabled: isAdmin,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
   const updateStockMutation = useMutation({
@@ -183,6 +189,8 @@ const Admin = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       toast.success("Inventory stock updated");
     },
     onError: () => {
@@ -203,6 +211,8 @@ const Admin = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["featured"] });
+      qc.invalidateQueries({ queryKey: ["bestsellers"] });
       qc.refetchQueries({ queryKey: ["admin-products"] });
       qc.refetchQueries({ queryKey: ["products"] });
       toast("Product created successfully");
@@ -285,23 +295,30 @@ const Admin = () => {
   const { data: categoriesData = [] } = useQuery<string[]>({
     queryKey: ["categories"],
     queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/categories`);
-      return res.json();
+      const res = await fetch(`${apiBase}/api/categories`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d) ? d : [];
     },
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
   const { data: subsByCat = {} as Record<string, string[]> } = useQuery<Record<string, string[]>>({
-    queryKey: ["subcategories-preview"],
+    queryKey: ["subcategories-preview", categoriesData],
     queryFn: async () => {
       const cats = categoriesData || [];
       if (!cats.length) return {} as Record<string, string[]>;
       const entries = await Promise.all(cats.map(async (c) => {
-        const res = await fetch(`${apiBase}/api/subcategories?category=${encodeURIComponent(c)}`);
-        const arr = await res.json();
-        return [c, arr] as const;
+        const res = await fetch(`${apiBase}/api/subcategories?category=${encodeURIComponent(c)}`, { cache: "no-store" });
+        const arr = res.ok ? await res.json() : [];
+        return [c, Array.isArray(arr) ? arr : []] as const;
       }));
       return Object.fromEntries(entries);
     },
     enabled: (categoriesData || []).length > 0,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
   const topCategories = (() => {
@@ -332,6 +349,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview"] });
       qc.refetchQueries({ queryKey: ["subcategories-preview"] });
@@ -348,6 +367,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview"] });
       qc.refetchQueries({ queryKey: ["subcategories-preview"] });
@@ -366,6 +387,8 @@ const Admin = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
+      qc.invalidateQueries({ queryKey: ["subcategories-all"] });
+      qc.invalidateQueries({ queryKey: ["category-tiles"] });
       qc.refetchQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["subcategories-preview", categoriesData] });
       qc.refetchQueries({ queryKey: ["subcategories-preview", categoriesData] });
@@ -515,13 +538,18 @@ const Admin = () => {
   const inStockCount = products.filter((p) => Number(p.stock || 0) > 0).length;
   const lowStockProducts = products.filter((p) => Number(p.stock || 0) <= 5);
   const lowStockCount = lowStockProducts.length;
-  const totalRevenue = adminOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  const totalRevenue = adminOrders.reduce((sum, o) => {
+    const itemsTotal = Array.isArray(o.items)
+      ? o.items.reduce((s, it) => s + Number(it.price || 0) * Number(it.quantity || 1), 0)
+      : 0;
+    return sum + (Number(o.total || 0) > 0 ? Number(o.total) : itemsTotal);
+  }, 0);
   const recentOrders = [...adminOrders]
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
     .slice(0, 5);
 
   return (
-    <div className="px-4 md:px-8 py-6 md:py-8 max-w-[1440px] mx-auto overflow-x-hidden space-y-6">
+    <div className="px-3 md:px-4 py-3 md:py-4 max-w-[1440px] mx-auto overflow-x-hidden space-y-4">
       {adminSection === "overview" && (
         <>
           {/* KPI Summary Strip */}
@@ -537,7 +565,10 @@ const Admin = () => {
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Total Orders</p>
               <p className="font-serif text-2xl md:text-3xl font-bold text-foreground mt-1.5">{adminOrders.length}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {adminOrders.filter((o) => (o.status || "ordered") === "ordered").length} awaiting dispatch
+                {adminOrders.filter((o) => {
+                  const s = (o.status || "placed").toLowerCase();
+                  return s === "placed" || s === "ordered";
+                }).length} awaiting dispatch
               </p>
             </div>
             <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
@@ -1155,12 +1186,16 @@ const Admin = () => {
       {adminSection === "customers" && (() => {
         const orderStatsByEmail = new Map<string, { count: number; spent: number }>();
         for (const o of adminOrders) {
-          const emailKey = String(o.shipping?.email || "").trim().toLowerCase();
+          const emailKey = String(o.user || o.shipping?.email || "").trim().toLowerCase();
           if (!emailKey) continue;
+          const itemsTotal = Array.isArray(o.items)
+            ? o.items.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0)
+            : 0;
+          const orderTotal = Number(o.total || 0) > 0 ? Number(o.total) : itemsTotal;
           const prev = orderStatsByEmail.get(emailKey) || { count: 0, spent: 0 };
           orderStatsByEmail.set(emailKey, {
             count: prev.count + 1,
-            spent: prev.spent + Number(o.total || 0),
+            spent: prev.spent + orderTotal,
           });
         }
         const filteredCustomers = adminCustomers.filter((c) => {
@@ -1188,35 +1223,38 @@ const Admin = () => {
                 className="w-full sm:w-72"
               />
             </div>
-            {filteredCustomers.length === 0 ? (
+            {customersLoading ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">Loading customers...</p>
+            ) : filteredCustomers.length === 0 ? (
               <p className="text-sm text-muted-foreground py-8 text-center">No matching customers found.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="w-full">
+                <table className="w-full table-fixed text-sm text-left">
                   <thead>
-                    <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                      <th className="py-3 pr-4">Customer</th>
-                      <th className="py-3 pr-4">Phone</th>
-                      <th className="py-3 pr-4">Location</th>
-                      <th className="py-3 pr-4">Orders</th>
-                      <th className="py-3 text-right">Total Spend</th>
+                    <tr className="border-b text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="w-[34%] py-3 pr-2 text-left whitespace-nowrap">Customer</th>
+                      <th className="w-[21%] py-3 px-2 text-left whitespace-nowrap">Phone</th>
+                      <th className="w-[21%] py-3 px-2 text-left whitespace-nowrap">Location</th>
+                      <th className="w-[10%] py-3 px-2 text-center whitespace-nowrap">Orders</th>
+                      <th className="w-[14%] py-3 pl-2 text-right whitespace-nowrap">Total Spend</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
                     {filteredCustomers.map((c) => {
                       const stats = orderStatsByEmail.get(c.email.toLowerCase()) || { count: 0, spent: 0 };
+                      const location = [c.city, c.state].filter(Boolean).join(", ") || "—";
                       return (
                         <tr key={c.email} className="hover:bg-muted/30">
-                          <td className="py-3 pr-4">
-                            <p className="font-semibold capitalize">{c.name || "Customer"}</p>
-                            <p className="text-xs text-muted-foreground">{c.email}</p>
+                          <td className="py-3 pr-2 text-left">
+                            <p className="font-semibold capitalize truncate">{c.name || "Customer"}</p>
+                            <p className="text-xs text-muted-foreground truncate">{c.email}</p>
                           </td>
-                          <td className="py-3 pr-4 text-muted-foreground">{c.phone ? `+91 ${c.phone}` : "—"}</td>
-                          <td className="py-3 pr-4 text-muted-foreground">
-                            {[c.city, c.state].filter(Boolean).join(", ") || "—"}
+                          <td className="py-3 px-2 text-left truncate text-muted-foreground">{c.phone ? `+91 ${c.phone}` : "—"}</td>
+                          <td className="py-3 px-2 text-left truncate text-muted-foreground" title={location}>
+                            {location}
                           </td>
-                          <td className="py-3 pr-4 font-medium">{stats.count}</td>
-                          <td className="py-3 text-right font-bold tabular-nums">
+                          <td className="py-3 px-2 text-center font-medium tabular-nums whitespace-nowrap">{stats.count}</td>
+                          <td className="py-3 pl-2 text-right font-bold tabular-nums whitespace-nowrap">
                             ₹{stats.spent.toLocaleString()}
                           </td>
                         </tr>
@@ -1255,24 +1293,30 @@ const Admin = () => {
                 className="w-full sm:w-72"
               />
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-sm text-left">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="py-3 pr-4">Saree</th>
-                    <th className="py-3 pr-4">Category</th>
-                    <th className="py-3 pr-4">Status</th>
-                    <th className="py-3 pr-4">Stock</th>
-                    <th className="py-3 text-right">Action</th>
+                  <tr className="border-b text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="py-3 pr-4 text-left whitespace-nowrap">Saree</th>
+                    <th className="py-3 px-4 text-left whitespace-nowrap">Category</th>
+                    <th className="py-3 px-4 text-left whitespace-nowrap">Status</th>
+                    <th className="py-3 pl-4 text-right whitespace-nowrap">Stock</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
                   {filteredInventory.slice(0, 60).map((p) => {
                     const currentStock = Number(p.stock ?? 0);
                     const draftValue = stockDrafts[p.id] ?? String(currentStock);
+                    const commitStock = (nextValue: number) => {
+                      const sanitized = Math.max(0, nextValue);
+                      setStockDrafts((d) => ({ ...d, [p.id]: String(sanitized) }));
+                      if (sanitized !== currentStock) {
+                        updateStockMutation.mutate({ id: p.id, stock: sanitized });
+                      }
+                    };
                     return (
                       <tr key={p.id} className="hover:bg-muted/30">
-                        <td className="py-3 pr-4">
+                        <td className="py-3 pr-4 text-left">
                           <div className="flex items-center gap-3 min-w-0">
                             <img
                               src={p.images?.[0] || "/placeholder.svg"}
@@ -1285,13 +1329,13 @@ const Admin = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 pr-4 text-muted-foreground">{p.category || "—"}</td>
-                        <td className="py-3 pr-4">
+                        <td className="py-3 px-4 text-left text-muted-foreground">{p.category || "—"}</td>
+                        <td className="py-3 px-4 text-left">
                           <Badge variant={currentStock === 0 ? "destructive" : currentStock <= 5 ? "secondary" : "outline"}>
                             {currentStock === 0 ? "Out of Stock" : currentStock <= 5 ? "Low Stock" : "In Stock"}
                           </Badge>
                         </td>
-                        <td className="py-3 pr-4">
+                        <td className="py-3 pl-4 text-right">
                           <div className="w-20 h-8 inline-flex items-center rounded-md border border-input bg-background px-1.5 gap-1">
                             <input
                               type="text"
@@ -1301,6 +1345,12 @@ const Admin = () => {
                                 const cleaned = e.target.value.replace(/\D/g, "");
                                 setStockDrafts((d) => ({ ...d, [p.id]: cleaned }));
                               }}
+                              onBlur={() => commitStock(Number(draftValue || 0))}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.currentTarget.blur();
+                                }
+                              }}
                               aria-label={`Stock for ${p.name}`}
                               className="w-full min-w-0 h-full text-xs font-medium bg-transparent text-left pl-1 focus:outline-none tabular-nums"
                             />
@@ -1308,10 +1358,7 @@ const Admin = () => {
                               <button
                                 type="button"
                                 aria-label="Increase stock"
-                                onClick={() => {
-                                  const next = Math.max(0, Number(draftValue || 0) + 1);
-                                  setStockDrafts((d) => ({ ...d, [p.id]: String(next) }));
-                                }}
+                                onClick={() => commitStock(Number(draftValue || 0) + 1)}
                                 className="h-3 flex items-center justify-center rounded-t hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                               >
                                 <ChevronUp className="h-2.5 w-2.5" />
@@ -1319,27 +1366,13 @@ const Admin = () => {
                               <button
                                 type="button"
                                 aria-label="Decrease stock"
-                                onClick={() => {
-                                  const next = Math.max(0, Number(draftValue || 0) - 1);
-                                  setStockDrafts((d) => ({ ...d, [p.id]: String(next) }));
-                                }}
+                                onClick={() => commitStock(Number(draftValue || 0) - 1)}
                                 className="h-3 flex items-center justify-center rounded-b hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                               >
                                 <ChevronDown className="h-2.5 w-2.5" />
                               </button>
                             </div>
                           </div>
-                        </td>
-                        <td className="py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8"
-                            disabled={updateStockMutation.isPending}
-                            onClick={() => updateStockMutation.mutate({ id: p.id, stock: Math.max(0, Number(draftValue || 0)) })}
-                          >
-                            Update
-                          </Button>
                         </td>
                       </tr>
                     );

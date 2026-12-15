@@ -7,6 +7,7 @@ import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/cached_saree_image.dart';
 import '../../widgets/product_card.dart';
 import '../cart/cart_screen.dart';
 import '../cart/checkout_screen.dart';
@@ -241,11 +242,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     size: 56,
                                     color: AppTheme.muted,
                                   )
-                                : Image.network(
-                                    url,
+                                : CachedSareeImage(
+                                    url: url,
                                     fit: BoxFit.cover,
-                                    alignment: Alignment.topCenter,
-                                    errorBuilder: (_, _, _) => const Icon(
+                                    memCacheWidth: 960,
+                                    errorWidget: const Icon(
                                       Icons.broken_image_outlined,
                                       size: 48,
                                       color: AppTheme.muted,

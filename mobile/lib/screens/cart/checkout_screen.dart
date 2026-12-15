@@ -8,6 +8,8 @@ import '../../models/cart_item.dart';
 import '../../models/order.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../services/connectivity_service.dart';
+import '../offline/offline_screens.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final StoreProvider storeProvider;
@@ -190,6 +192,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() => _placingOrder = true);
     try {
+      final isOnline = await ConnectivityService.instance.checkNow();
+      if (!isOnline) {
+        if (!mounted) return;
+        setState(() => _placingOrder = false);
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OfflinePaymentUnavailableScreen(
+              onRetry: ConnectivityService.instance.checkNow,
+            ),
+          ),
+        );
+        return;
+      }
+
       final api = ApiClient();
       String keyId = 'rzp_test_TZpuTmnp4m79jk';
       try {
@@ -233,6 +249,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'prefill': {
           'contact': contact,
           'email': email,
+        },
+        'config': {
+          'display': {
+            'hide': [
+              {'method': 'upi', 'flows': ['intent']},
+            ],
+          },
         },
       });
     } catch (e) {

@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/order.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/cached_saree_image.dart';
 import '../profile/customer_support_screen.dart';
 import 'invoice_preview_screen.dart';
 
@@ -50,9 +51,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   bool _canPayNow(OrderModel order) {
-    final method = order.paymentMethod.toLowerCase();
     final status = order.status.toLowerCase();
-    return method == 'cod' &&
+    return order.isCashOnDelivery &&
+        !order.isPaid &&
         status != 'cancelled' &&
         status != 'delivered' &&
         order.total > 0;
@@ -107,6 +108,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
               widget.authProvider.user?.email ??
               '',
         },
+        'config': {
+          'display': {
+            'hide': [
+              {'method': 'upi', 'flows': ['intent']},
+            ],
+          },
+        },
       });
     } catch (e) {
       if (!mounted) return;
@@ -139,6 +147,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           body: {
             'razorpay_order_id': response.orderId,
             'razorpay_payment_id': response.paymentId,
+            'razorpay_signature': response.signature,
           },
         );
       }
@@ -475,11 +484,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                         Icons.inventory_2_outlined,
                                         color: AppTheme.muted,
                                       )
-                                    : Image.network(
-                                        imgUrl,
+                                    : CachedSareeImage(
+                                        url: imgUrl,
                                         fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
-                                        errorBuilder: (_, _, _) => const Icon(
+                                        memCacheWidth: 240,
+                                        errorWidget: const Icon(
                                           Icons.inventory_2_outlined,
                                           color: AppTheme.muted,
                                         ),
@@ -975,10 +984,11 @@ class _OrderDetailScreen extends StatelessWidget {
                                     Icons.image_outlined,
                                     color: AppTheme.muted,
                                   )
-                                : Image.network(
-                                    imgUrl,
+                                : CachedSareeImage(
+                                    url: imgUrl,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(
+                                    memCacheWidth: 240,
+                                    errorWidget: const Icon(
                                       Icons.image_outlined,
                                       color: AppTheme.muted,
                                     ),
@@ -1148,7 +1158,8 @@ class _OrderDetailScreen extends StatelessWidget {
           ],
 
           const SizedBox(height: 18),
-          if (order.paymentMethod.toLowerCase() == 'cod' &&
+          if (order.isCashOnDelivery &&
+              !order.isPaid &&
               !isCancelled &&
               order.status.toLowerCase() != 'delivered' &&
               onPayNow != null) ...[

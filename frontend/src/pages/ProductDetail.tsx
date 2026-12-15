@@ -297,7 +297,7 @@ const ProductDetail = () => {
 
   return (
     <div>
-      <div className="container px-0 md:px-4 pt-0 pb-24 md:py-8">
+      <div className="container px-0 md:px-4 pt-0 pb-20 md:py-4">
         <div className="hidden md:block">
           <button
             type="button"
@@ -311,13 +311,13 @@ const ProductDetail = () => {
                 navigate(-1);
               }
             }}
-            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-6 group"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-3 group"
           >
             <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
             <span className="text-sm font-medium">Back</span>
           </button>
         </div>
-        <div className="grid md:grid-cols-[minmax(360px,500px)_minmax(0,1fr)] md:gap-12 md:max-w-6xl md:mx-auto gap-x-0 gap-y-4 mb-12 md:mb-16 md:px-0 md:items-start">
+        <div className="grid md:grid-cols-[minmax(360px,500px)_minmax(0,1fr)] md:gap-8 md:max-w-6xl md:mx-auto gap-x-0 gap-y-3 mb-8 md:mb-10 md:px-0 md:items-start">
           {/* Main image — clickable to open gallery lightbox */}
           <div className="min-w-0 relative z-10 flex flex-col items-center md:items-stretch">
             <div className="relative w-full md:max-h-[calc(100vh-8rem)]">

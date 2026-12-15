@@ -114,6 +114,8 @@ const ProductCard = ({ product, compact, returnTo }: ProductCardProps) => {
           <img
             src={(product.images?.[0] && !String(product.images?.[0]).startsWith("blob:")) ? product.images![0] : "/placeholder.svg"}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
           />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 via-black/5 to-transparent" />

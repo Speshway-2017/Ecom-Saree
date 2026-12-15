@@ -9,10 +9,14 @@ import { authFetch, getRole, getToken } from "@/lib/auth";
 import { toast } from "@/components/ui/sonner";
 
 const AdminSupport = () => {
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const [role, setRole] = useState<string | null>(getRole());
   const [isChecking, setIsChecking] = useState(true);
   const [supportMessages, setSupportMessages] = useState<any[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingId, setReplyingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pages, setPages] = useState<Array<{ slug: string; title: string; content: string }>>([]);
   const [editingPage, setEditingPage] = useState<{ slug: string; title: string; content: string } | null>(null);
@@ -85,11 +89,46 @@ const AdminSupport = () => {
 
   const loadSupportMessages = async () => {
     try {
-      // This would fetch from your backend API
-      // For now, showing a placeholder
-      setSupportMessages([]);
+      setMessagesLoading(true);
+      const res = await authFetch("/api/support/admin");
+      if (res.ok) {
+        const data = await res.json();
+        setSupportMessages(Array.isArray(data) ? data : []);
+      } else {
+        toast.error("Failed to load support messages");
+      }
     } catch (e) {
       toast.error("Failed to load support messages");
+    } finally {
+      setMessagesLoading(false);
+    }
+  };
+
+  const sendReply = async (ticketId: string) => {
+    const reply = (replyDrafts[ticketId] || "").trim();
+    if (!reply) {
+      toast.error("Please write a reply message");
+      return;
+    }
+    try {
+      setReplyingId(ticketId);
+      const res = await authFetch(`/api/support/admin/${encodeURIComponent(ticketId)}/reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reply }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to send reply");
+        return;
+      }
+      toast.success("Reply sent to customer");
+      setReplyDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+      await loadSupportMessages();
+    } catch {
+      toast.error("Failed to send reply");
+    } finally {
+      setReplyingId(null);
     }
   };
 
@@ -170,8 +209,13 @@ const AdminSupport = () => {
 
         <div className="bg-card rounded-lg p-6 space-y-6">
           <div>
-            <h2 className="text-xl font-semibold mb-4">Support Messages</h2>
-            {loading ? (
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h2 className="text-xl font-semibold">Support Messages</h2>
+              <Button variant="outline" size="sm" onClick={loadSupportMessages} disabled={messagesLoading}>
+                Refresh
+              </Button>
+            </div>
+            {messagesLoading && supportMessages.length === 0 ? (
               <p className="text-muted-foreground">Loading...</p>
             ) : supportMessages.length === 0 ? (
               <div className="text-center py-12">
@@ -182,14 +226,80 @@ const AdminSupport = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {supportMessages.map((message) => (
-                  <div key={message.id} className="border rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-semibold">{message.name}</span>
-                      <span className="text-sm text-muted-foreground">{message.date}</span>
+                {supportMessages.map((msg) => (
+                  <div key={msg.id} className="border rounded-lg p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold">{msg.name}</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              msg.status === "replied"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {msg.status === "replied" ? "Replied" : "Open"}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{msg.email}</p>
+                        {msg.subject && (
+                          <p className="text-xs font-medium text-foreground mt-1">
+                            Subject: {msg.subject}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {msg.createdAt ? new Date(msg.createdAt).toLocaleString() : msg.date || ""}
+                      </span>
                     </div>
-                    <p className="text-sm text-muted-foreground mb-2">{message.email}</p>
-                    <p>{message.message}</p>
+
+                    <div className="rounded-md bg-muted/40 p-3 text-sm">{msg.message}</div>
+
+                    {Array.isArray(msg.replies) && msg.replies.length > 0 && (
+                      <div className="space-y-2 pl-3 border-l-2 border-primary/30">
+                        {msg.replies.map((r: any) => (
+                          <div
+                            key={r.id}
+                            className={`rounded-md p-2.5 text-sm ${
+                              r.sender === "admin"
+                                ? "bg-primary/5 border border-primary/15"
+                                : "bg-muted/40"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-xs font-semibold text-primary">
+                                {r.sender === "admin" ? "Admin Reply" : msg.name || "Customer"}
+                              </span>
+                              <span className="text-[11px] text-muted-foreground">
+                                {r.createdAt ? new Date(r.createdAt).toLocaleString() : ""}
+                              </span>
+                            </div>
+                            <p>{r.message}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-2 pt-1">
+                      <Textarea
+                        rows={2}
+                        value={replyDrafts[msg.id] || ""}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [msg.id]: e.target.value }))
+                        }
+                        placeholder="Write a reply to this customer..."
+                      />
+                      <div className="flex justify-end">
+                        <Button
+                          size="sm"
+                          disabled={replyingId === msg.id || !(replyDrafts[msg.id] || "").trim()}
+                          onClick={() => sendReply(msg.id)}
+                        >
+                          {replyingId === msg.id ? "Sending..." : "Send Reply"}
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>

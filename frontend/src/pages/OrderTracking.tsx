@@ -114,7 +114,7 @@ const OrderTracking = () => {
       <div className="mb-5 space-y-2">
         <button
           type="button"
-          onClick={() => navigate(role === "admin" ? "/admin/orders" : "/orders")}
+          onClick={() => navigate(role === "admin" ? "/admin/orders" : "/account?tab=orders")}
           className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           aria-label="Back to orders"
         >

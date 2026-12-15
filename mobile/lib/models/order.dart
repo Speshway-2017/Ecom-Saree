@@ -95,6 +95,8 @@ class OrderModel {
   final String? trackingId;
   final String status;
   final String paymentMethod;
+  final String paymentStatus;
+  final String? razorpayPaymentId;
   final int total;
   final int? createdAt;
   final List<OrderItem> items;
@@ -105,11 +107,31 @@ class OrderModel {
     this.trackingId,
     required this.status,
     required this.paymentMethod,
+    this.paymentStatus = '',
+    this.razorpayPaymentId,
     required this.total,
     this.createdAt,
     required this.items,
     this.shippingAddress,
   });
+
+  bool get isPaid {
+    final pStatus = paymentStatus.toLowerCase();
+    final method = paymentMethod.toLowerCase();
+    return pStatus == 'paid' ||
+        pStatus == 'success' ||
+        pStatus == 'completed' ||
+        (razorpayPaymentId != null && razorpayPaymentId!.isNotEmpty) ||
+        method == 'razorpay' ||
+        method == 'online' ||
+        method == 'prepaid';
+  }
+
+  bool get isCashOnDelivery {
+    if (isPaid) return false;
+    final method = paymentMethod.toLowerCase();
+    return method == 'cod' || method == 'cash_on_delivery';
+  }
 
   String get firstImage =>
       items.isNotEmpty ? items.first.image : '';
@@ -144,14 +166,26 @@ class OrderModel {
 
     final rawPayment =
         json['paymentMethod'] ??
-        (shipJson is Map ? shipJson['payment'] : null) ??
+        (shipJson is Map
+            ? (shipJson['paymentMethod'] ?? shipJson['payment'])
+            : null) ??
         'cod';
+
+    final rawPaymentStatus =
+        json['paymentStatus'] ??
+        (shipJson is Map ? shipJson['paymentStatus'] : null) ??
+        '';
+
+    final rawRazorpayPaymentId =
+        json['razorpayPaymentId'] ?? json['razorpay_payment_id'];
 
     return OrderModel(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       trackingId: json['trackingId']?.toString(),
       status: (json['status'] ?? 'confirmed').toString(),
       paymentMethod: rawPayment.toString(),
+      paymentStatus: rawPaymentStatus.toString(),
+      razorpayPaymentId: rawRazorpayPaymentId?.toString(),
       total: computedTotal,
       createdAt: json['createdAt'] is num
           ? (json['createdAt'] as num).toInt()

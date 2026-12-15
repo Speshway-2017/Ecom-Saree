@@ -4,6 +4,7 @@ import '../../core/config/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/cached_saree_image.dart';
 import 'checkout_screen.dart';
 
 class CartScreen extends StatefulWidget {
@@ -179,11 +180,11 @@ class _CartScreenState extends State<CartScreen> {
                                           Icons.image_outlined,
                                           color: AppTheme.muted,
                                         )
-                                      : Image.network(
-                                          imgUrl,
+                                      : CachedSareeImage(
+                                          url: imgUrl,
                                           fit: BoxFit.cover,
-                                          alignment: Alignment.topCenter,
-                                          errorBuilder: (_, _, _) => const Icon(
+                                          memCacheWidth: 240,
+                                          errorWidget: const Icon(
                                             Icons.broken_image_outlined,
                                             color: AppTheme.muted,
                                           ),
