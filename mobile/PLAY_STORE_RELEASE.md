@@ -24,10 +24,8 @@ version: MAJOR.MINOR.PATCH+BUILD
 ## 2. First-Time Play Store Checklist
 
 ### A. Package ID & Firebase Alignment
-- `mobile/android/app/build.gradle.kts` (`applicationId`) and `mobile/android/app/google-services.json` (`package_name`) are currently set to **`com.speshway.saree`**.
-- **Important**: Your Play Console app's **Package name** must match `applicationId` and `google-services.json` **exactly**:
-  - Either use `com.speshway.saree` in Play Console, **or**
-  - Register `com.speshway.sareeelegance` in Firebase Console (`savitri-sarees`), replace `mobile/android/app/google-services.json`, and update `applicationId` in `mobile/android/app/build.gradle.kts`.
+- `mobile/android/app/build.gradle.kts` (`applicationId`) and `mobile/android/app/google-services.json` (`package_name`) are set to **`com.speshway.sareeelegance`**.
+- **Important**: Ensure `com.speshway.sareeelegance` is also registered in your Firebase Console (`savitri-sarees`) and that you use the downloaded `google-services.json` for that Android app so Firebase Analytics & FCM push notifications work in production.
 
 ### B. Release Keystore & Signing
 1. Generate an upload keystore (keep it safe and backed up—never commit it to Git):
